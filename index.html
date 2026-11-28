@@ -1178,6 +1178,7 @@
       if (container) container.classList.toggle("settings-open", open);
       if (button) button.setAttribute("aria-expanded", String(open));
       { const fr = document.getElementById("settings-friends-row"); if (fr) fr.hidden = !!matchStarted; }   // the room and seat choices only make sense before the match
+      { const fe = document.getElementById("force-end-btn"); if (fe) fe.hidden = !matchStarted || (!!relayPlaying && !relayIsHost); }   // host-only in relay matches; always available during local matches
       if (open) { updateSettingsSheet(); document.getElementById("settings-close").focus(); }
       else if (button) button.focus();
     }
@@ -2545,6 +2546,15 @@
       if (m.type === "action") { if ((m.seat_id === relaySeatId || relayIsTeammate(m.seat_id)) && typeof m.seq === "number") relayLastOwnRef = m.seq; relayApplyAction(m); }
       else if (m.type === "judge") { if (m.seat_id !== relaySeatId) { if (projectiles.length || lateHits > 0) relayJudgesIn.push(m); else relayCompareJudge(m); } }
       else if (m.type === "seat_left") relayOpponentLeft(m);   // the relay held the seat for its grace period and the player never came back
+      else if (m.type === "match_ended") {   // host ended the match for everyone: no winner, return to game-over / lobby flow cleanly
+        if (!gameOver) {
+          if (typeof cancelCharging === "function" && isCharging) cancelCharging(false);
+          projectiles.length = 0; relayInbox.length = 0;
+          relayNote("relay.endedByHost");
+          gameOver = "none"; turn = "over";
+          updateDisconnectBanner();
+        }
+      }
       else if (m.type === "end_turn") {
         if (relayWait && relayMyTurn(relayWait.round)) { const w = relayWait; relayWait = null; w.fn(); return; }
         if (m.seat_id !== relaySeatId && relayIsTeammate(m.seat_id) && relayMateOpen && !relayMateFlight && !projectiles.length && !gameOver) { relayMateOpen = false; relayAfterTurn("player", false, true); return; }   // P5: a teammate's turn without a throw (timeout, skip, or a move only)
@@ -4741,12 +4751,13 @@
       if (!resetAllowed()) { floatTexts.push({ x: CANVAS_W / 2, y: 220, text: T("toast.resetLocked", { n: RESET_LAST_ROUND }), color: "#ff7675", alpha: 1.0 }); return; }
       resetGame(); showStartScreen();
     }
-    function forceEndMatch() {   // abort/leave any match immediately (even after round 2 or if a room/agent stalls) and return to the start screen
+    function forceEndMatch() {   // host-only in relay rooms (broadcasts no-contest match_ended to everyone); local matches abort back to start screen
+      if (relayPlaying && !relayIsHost) return;
+      if (typeof confirm === "function" && !confirm(T("settings.forceEndConfirm"))) return;
       closeSettings();
       if (typeof cancelCharging === "function" && isCharging) cancelCharging(false);
+      if (relayPlaying && relayClient) { try { relayClient.endMatch(); } catch (_) {} return; }
       if (lobbyMode && relayRoomCode) { lobbyLeave(true); return; }
-      if (relayClient) { try { relayClient.leave(); } catch (_) {} }
-      if (relayPlaying || relayClient || relayRoomCode) endRelayRoom();
       resetGame(); showStartScreen();
     }
     function resetGame() {

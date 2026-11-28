@@ -1576,6 +1576,8 @@ class PageJudgeRelay:
         self.pick_again: Optional[str] = None
         self.match_no: int = 0
         self.page_my_turn: bool = False
+        self._turn_started_at: Optional[float] = None
+        self._turn_key: Optional[tuple] = None
         self._acted_turn: Optional[tuple] = None
         self._last_ended: Optional[tuple] = None
         self._slot_held = False
@@ -1722,7 +1724,16 @@ class PageJudgeRelay:
     def _apply(self, st: Dict[str, Any], records: List[Dict[str, Any]]) -> None:
         sess = self.session
         self.state = st
+        prev_my_turn = self.page_my_turn
         self.page_my_turn = bool(st.get("myTurn"))
+        turn_key = (st.get("round"), st.get("activeOwn")) if self.page_my_turn else None
+        if self.page_my_turn:
+            if not prev_my_turn or turn_key != self._turn_key:
+                self._turn_started_at = time.monotonic()
+                self._turn_key = turn_key
+        else:
+            self._turn_started_at = None
+            self._turn_key = None
         lb = st.get("lobby")
         if isinstance(lb, dict):
             if lb.get("joinError"):
@@ -1829,6 +1840,10 @@ class PageJudgeRelay:
             sess.winner = mine if st["gameOver"] == "player" else foe
             alive = {t: any(u["alive"] for u in eng.units.values() if u["team"] == t) for t in ("red", "white")}
             sess.winner_reason = "round_cap" if alive["red"] and alive["white"] else None
+            sess.phase = "over"
+        elif st.get("gameOver") == "none":
+            sess.winner = None
+            sess.winner_reason = "ended_by_host"
             sess.phase = "over"
         sess.sync = {"status": "out_of_sync" if st.get("outOfSync") else "ok", "round": round_number}
 
@@ -2821,7 +2836,9 @@ class McpServer:
                 why = "the room is back in the lobby for another match" if relay.pick_again == "lobby_reset" else "a teammate already holds that one"
                 return {"status": "pick_again", "error": relay.pick_again, "next": "Call lock_hero with a hero (%s), then wait_for_turn." % why}
             if self.session.phase == "over":
-                over = {"status": "game_over", "winner": self.session.winner, "state": self.session.call("get_public_state", {}, self.seat)}
+                over: Dict[str, Any] = {"status": "game_over", "winner": self.session.winner, "state": self.session.call("get_public_state", {}, self.seat)}
+                if self.session.winner_reason:
+                    over["reason"] = self.session.winner_reason
                 if relay is not None:
                     over["next"] = ("The match is over. For another match keep calling wait_for_turn. To stop, wait about 10 seconds "
                                     "(other screens may still be showing the last throw), then call leave_room.")
@@ -2832,7 +2849,7 @@ class McpServer:
                 pub = self.session.call("get_public_state", {}, self.seat)
                 active_team = self.session._active_team()
                 active_unit = self.session._active_unit(active_team) if active_team else pub.get("active_unit")
-                turn = {
+                turn: Dict[str, Any] = {
                     "status": "your_turn",
                     "round": pub["round"],
                     "phase": pub["phase"],
@@ -2840,8 +2857,18 @@ class McpServer:
                     "active_unit": active_unit,
                     "state": pub,
                 }
+                cap = float(getattr(relay, "turn_cap_seconds", 0.0) or 0.0) if relay is not None else 0.0
+                if cap > 0:
+                    started_at = getattr(relay, "_turn_started_at", None)
+                    elapsed = max(0.0, time.monotonic() - started_at) if started_at is not None else 0.0
+                    left = max(0.0, round(cap - elapsed, 1))
+                    turn["turn_seconds"] = cap
+                    turn["turn_seconds_left"] = left
+                    pub["turn_seconds"] = cap
+                    pub["turn_seconds_left"] = left
                 if relay is not None:
-                    turn["next"] = "Call submit_action %s, then end_turn with the end_turn_args it returns." % THROW_EXAMPLE.replace("<active_unit>", str(active_unit))
+                    cap_note = ("Act within %gs (%.1fs left): " % (cap, turn["turn_seconds_left"])) if cap > 0 else ""
+                    turn["next"] = "%sCall submit_action %s, then end_turn with the end_turn_args it returns." % (cap_note, THROW_EXAMPLE.replace("<active_unit>", str(active_unit)))
                 return turn
             return None
 

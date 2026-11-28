@@ -101,6 +101,77 @@ class TestLlmMcpPlayer(unittest.TestCase):
         idx = captured["cmd"].index("--turn-cap")
         self.assertEqual(captured["cmd"][idx + 1], "12.0")
 
+    def test_wait_for_turn_exposes_turn_cap_and_ended_by_host(self) -> None:
+        import time as _t
+        sess = mcp_srv.Session(seed=1, seat="white", units=1)
+        srv = mcp_srv.McpServer(sess, enable_room_tools=True)
+        relay = mcp_srv.PageJudgeRelay(
+            sess, "https://pumpkin.jace0423.com/ws", "ABCDEF", "white",
+            turn_cap_seconds=12.0,
+        )
+        relay.started = True
+        relay.page_my_turn = True
+        relay._turn_started_at = _t.monotonic() - 2.0
+        sess.phase = "agent"
+        srv.relay = relay
+        res = srv._tool_wait_for_turn({"timeout_seconds": 0.2})
+        self.assertEqual(res["status"], "your_turn")
+        self.assertEqual(res["turn_seconds"], 12.0)
+        self.assertTrue(0.0 <= res["turn_seconds_left"] <= 10.5)
+        self.assertIn("12s", res["next"])
+
+        # Host ends match -> gameOver == "none" -> game_over with ended_by_host & no winner
+        sess.winner = None
+        sess.winner_reason = "ended_by_host"
+        sess.phase = "over"
+        over = srv._tool_wait_for_turn({"timeout_seconds": 0.2})
+        self.assertEqual(over["status"], "game_over")
+        self.assertIsNone(over["winner"])
+        self.assertEqual(over["reason"], "ended_by_host")
+
+    def test_relay_briefing_and_end_match_host_only(self) -> None:
+        import asyncio
+        import pk_relay
+
+        async def run():
+            server = pk_relay.RelayServer()
+            sent_host, sent_guest = [], []
+
+            class FakeWS:
+                def __init__(self, bucket):
+                    self.bucket = bucket
+                    self.remote_address = ("127.0.0.1", 12345)
+
+                async def send(self, raw):
+                    import json
+                    self.bucket.append(json.loads(raw))
+
+            ws_h, ws_g = FakeWS(sent_host), FakeWS(sent_guest)
+            room = pk_relay.Room(code="TEST01")
+            room.lobby = True
+            room.started = True
+            host = {"seat_id": "s1", "seat_token": "t1", "team": "red", "ready": True, "units": ["skeleton"]}
+            guest = {"seat_id": "s2", "seat_token": "t2", "team": "white", "ready": True, "units": ["wizard"]}
+            room.host_seat_id = "s1"
+            room.sessions = {"t1": host, "t2": guest}
+            room.clients = {ws_h: host, ws_g: guest}
+            server.rooms["TEST01"] = room
+
+            # Briefing reports 12s turn_seconds
+            br = server._briefing(room, guest, host, {"by": "s1", "note": ""})
+            self.assertEqual(br["turn_seconds"], 12)
+
+            # Non-host end_match rejected with host_only
+            await server._dispatch(ws_g, room, guest, {"type": "end_match"}, [])
+            self.assertTrue(any(m.get("type") == "error" and m.get("code") == "host_only" for m in sent_guest))
+
+            # Host end_match broadcasts match_ended to both
+            await server._dispatch(ws_h, room, host, {"type": "end_match"}, [])
+            self.assertTrue(any(m.get("type") == "match_ended" and m.get("reason") == "ended_by_host" for m in sent_host))
+            self.assertTrue(any(m.get("type") == "match_ended" and m.get("reason") == "ended_by_host" for m in sent_guest))
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

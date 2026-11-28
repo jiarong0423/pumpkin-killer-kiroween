@@ -479,6 +479,7 @@
       inviteCancel: function (by) { send(by ? { type: 'invite_cancel', by: by } : { type: 'invite_cancel' }); },
       kick: function (seatId) { send({ type: 'kick', seat_id: seatId }); },
       resetLobby: function () { send({ type: 'reset_lobby' }); },
+      endMatch: function () { send({ type: 'end_match' }); },
       ping: function () { try { send({ type: 'ping' }); } catch (e) { /* not open */ } },
       leave: function () { try { if (isOpen(socket)) socket.send(JSON.stringify({ type: 'leave' })); } catch (e) { /* already gone */ } this.close(); },   // the seat is released at once (close alone keeps it for the grace period)
       sendAction: function (action) {

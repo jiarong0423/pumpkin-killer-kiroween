@@ -888,6 +888,15 @@ class RelayServer:
             await self._broadcast(room, {"type": "lobby_reset"})
             await self._broadcast_state(room)
             return room, entry
+        if message_type == "end_match":
+            if entry["seat_id"] != room.host_seat_id:
+                await self._error(websocket, "host_only", "only the host can end the match")
+                return room, entry
+            if not room.started:
+                await self._error(websocket, "invalid_state", "the match has not started")
+                return room, entry
+            await self._broadcast(room, {"type": "match_ended", "reason": "ended_by_host", "by": entry["seat_id"]})
+            return room, entry
         if message_type == "room_options":
             # ROOM-FLOW R4: lobby options; only the host, only before the match starts.
             if entry["seat_id"] != room.host_seat_id:
@@ -1412,16 +1421,17 @@ class RelayServer:
 
     def _briefing(self, room: Room, seat: Dict[str, Any], inviter: Optional[Dict[str, Any]], ticket: Dict[str, Any]) -> Dict[str, Any]:
         """What a joining agent is told: whose side it is on, what to do, and the rules that matter to it."""
+        turn_cap = int(float(os.environ.get("PK_AGENT_TURN_CAP_SECONDS", "12")))
         return {
             "team": seat["team"], "places": 1, "invited_by": {"seat_id": ticket["by"], "name": (inviter or {}).get("name", "")},
-            "player_note": ticket["note"], "player_note_is": PLAYER_NOTE_IS, "heroes": list(HERO_IDS), "pick_within_seconds": int(self.agent_pick_seconds), "turn_seconds": None,
+            "player_note": ticket["note"], "player_note_is": PLAYER_NOTE_IS, "heroes": list(HERO_IDS), "pick_within_seconds": int(self.agent_pick_seconds), "turn_seconds": turn_cap if turn_cap > 0 else None,
             "goal": "Knock out every unit of the other team. Red stands on the left, white on the right, a wall between them; positive wind pushes right.",
             "steps": ["Pick one hero for your unit and lock it within the pick time; otherwise one is picked for you.",
                       "Then play every turn of your unit on your own, without waiting to be asked.",
                       "Over MCP a turn is: wait_for_turn, submit_action with action {type: throw, angle 25-80, power 0-115}, end_turn with the returned end_turn_args."],
             "rules": ["Use only the information the game shows to every player.",
                       "A room takes throws and thrown ultimates only (no move, shield or skill).",
-                      "Over MCP your throw has no countdown (a browser page gives 12 seconds a turn); an MCP seat that makes no call for 3 minutes is released.",
+                      "Each turn has a %d-second limit (if you do not submit_action in time, your unit passes and play moves on); an MCP seat that makes no call for 3 minutes is released." % (turn_cap if turn_cap > 0 else 12),
                       "Leaving after the match starts loses the match for your team."],
         }
 
