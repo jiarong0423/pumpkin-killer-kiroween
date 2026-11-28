@@ -147,7 +147,7 @@ async def run_team(url: str) -> None:
         white = await websockets.connect(url, max_size=16 * 1024)
         sockets.append(white)
         await white.send(json.dumps({"type": "join", "code": red_bootstrap["code"], "seat": "white",
-                                     "units": ["hag", "knight", "nun"], "client_version": "test"}))
+                                     "units": ["hag", "knight", "bride"], "client_version": "test"}))
         assert (await receive(white, []))["team_size"] == 3
         red_log: List[Dict[str, Any]] = []
         white_log: List[Dict[str, Any]] = []
