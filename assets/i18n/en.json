@@ -282,6 +282,7 @@
   "settings.openHelp": "How to play",
   "settings.openFriends": "Open",
   "settings.restart": "Restart",
+  "settings.forceEnd": "End match",
   "settings.relayNote": "A relay match keeps running while this sheet is open.",
   "start.previousHero": "Previous hero",
   "start.nextHero": "Next hero",

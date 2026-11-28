@@ -61,6 +61,7 @@ GROUND_Y = SHARED["GROUND_Y"]
 GRAVITY = SHARED["GRAVITY"]
 V0_PER_POWER = SHARED["V0_PER_POWER"]
 TURN_SECONDS = float(SHARED.get("TURN_SECONDS", 12))
+DEFAULT_AGENT_TURN_CAP_SECONDS = float(os.getenv("PK_AGENT_TURN_CAP_SECONDS", str(TURN_SECONDS)))
 # docs/game_mode.md (confirmed): 36 px per pip. The first task text said 16; change here only.
 MOVE_PX_PER_PIP = int(SHARED.get("MOVE_PX_PER_PIP", 36))
 
@@ -1624,8 +1625,6 @@ class PageJudgeRelay:
             command.extend(["--invite", self.invite, "--units", str(self.units or session.engine.units_per_side)])
             if self.name:
                 command.extend(["--name", self.name])
-            if self.turn_cap_seconds > 0:
-                command.extend(["--turn-cap", str(self.turn_cap_seconds)])
         else:
             pick = list(self.claim_heroes) if self.claim_heroes else heroes
             command.extend(["--heroes", ",".join(pick), "--units", str(self.units or session.engine.units_per_side)])
@@ -1633,6 +1632,8 @@ class PageJudgeRelay:
                 command.extend(["--claim", str(len(self.claim_heroes))])
             if self.name:
                 command.extend(["--name", self.name])
+        if self.turn_cap_seconds > 0:
+            command.extend(["--turn-cap", str(self.turn_cap_seconds)])
         try:
             self.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1, cwd=_REPO_ROOT)
         except Exception as exc:
@@ -2446,7 +2447,8 @@ class McpServer:
                  page_judge_mode: str = "off",
                  page_speed: float = 1.0,
                  client_addr: Optional[str] = None,
-                 gateway_token: Optional[str] = None) -> None:
+                 gateway_token: Optional[str] = None,
+                 agent_turn_cap_seconds: Optional[float] = None) -> None:
         self.session = session
         self.client_addr = client_addr
         self.gateway_token = gateway_token
@@ -2459,6 +2461,9 @@ class McpServer:
         self.allow_custom_relay = allow_custom_relay
         self.page_judge_mode = page_judge_mode
         self.page_speed = page_speed
+        self.agent_turn_cap_seconds = (
+            DEFAULT_AGENT_TURN_CAP_SECONDS if agent_turn_cap_seconds is None else float(agent_turn_cap_seconds)
+        )
 
     def _tools(self) -> List[Dict[str, Any]]:
         return (TOOLS + ROOM_TOOLS) if self.enable_room_tools else TOOLS
@@ -2719,6 +2724,7 @@ class McpServer:
             relay: Any = PageJudgeRelay(
                 sess, relay_url, info["code"], seat, speed=self.page_speed, rng=1, node=node_path or "node",
                 invite=invite, name=name, units=units, claim_heroes=claim_heroes,
+                turn_cap_seconds=self.agent_turn_cap_seconds,
             )
         else:
             explicit_units = bool(arguments.get("units") is not None or info["units"] is not None or hero_list is not None or claim_heroes is not None)

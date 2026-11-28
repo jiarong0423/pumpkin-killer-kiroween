@@ -683,6 +683,8 @@
     #settings-sheet .settings-control { display: flex !important; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; flex-wrap: nowrap; }
     #settings-sheet .settings-control button { width: auto !important; height: 44px !important; min-height: 44px !important; min-width: 56px !important; padding: 4px 8px !important; border-radius: 10px !important; font-size: 14px !important; line-height: 1.1 !important; white-space: nowrap !important; aspect-ratio: auto !important; }
     #settings-sheet #help-btn, #settings-sheet #reset-btn, #settings-sheet #lang-btn { min-width: 96px !important; }
+    #settings-sheet #force-end-btn { min-width: 96px !important; border-color: #ff6b6b !important; color: #ff8e8e !important; background: rgba(68, 16, 28, .85) !important; }
+    #settings-sheet #force-end-btn:hover { background: rgba(105, 22, 38, .92) !important; color: #fff !important; }
     #settings-sheet { top: calc(50% + 22px) !important; }   /* the menu button that opens the sheet stays uncovered */
     #settings-sheet .settings-row { min-height: 48px; }
     #settings-sheet .settings-row[hidden] { display: none !important; }   /* the grid rule above must not show a hidden row (the friends row during a match) */
@@ -891,7 +893,7 @@
         <div class="settings-row" id="settings-friends-row"><span class="settings-label" data-i18n="start.friends"></span><span class="settings-control"><button id="settings-friends" type="button" data-i18n="settings.openFriends" onclick="openFriendsFromSettings()"></button></span></div>
         <div class="settings-row"><span class="settings-label" data-i18n="settings.howToPlay"></span><span class="settings-control"><button id="help-btn" type="button" data-i18n="settings.openHelp" data-i18n-attr="title:dock.helpTitle;aria-label:dock.helpAria" onclick="toggleHelp()"></button></span></div>
         <div class="settings-row"><span class="settings-label" data-i18n="settings.aiLevel"></span><span class="settings-control settings-ai-levels"><button class="settings-ai-level" data-level="easy" type="button" data-i18n="level.easy" onclick="selectSettingsAiLevel('easy')"></button><button class="settings-ai-level" data-level="normal" type="button" data-i18n="level.normal" onclick="selectSettingsAiLevel('normal')"></button><button class="settings-ai-level" data-level="hard" type="button" data-i18n="level.hard" onclick="selectSettingsAiLevel('hard')"></button></span></div>
-        <div class="settings-row"><span class="settings-label" data-i18n="settings.restart"></span><span class="settings-control"><button id="reset-btn" type="button" data-i18n="settings.restart" data-i18n-attr="title:dock.resetTitle;aria-label:dock.resetAria" onclick="resetPressed()"></button></span></div>
+        <div class="settings-row"><span class="settings-label" data-i18n="settings.restart"></span><span class="settings-control"><button id="reset-btn" type="button" data-i18n="settings.restart" data-i18n-attr="title:dock.resetTitle;aria-label:dock.resetAria" onclick="resetPressed()"></button><button id="force-end-btn" type="button" data-i18n="settings.forceEnd" onclick="forceEndMatch()"></button></span></div>
       </div>
       <div id="install-row"><button id="install-btn" type="button" hidden data-i18n="ui.installApp"></button><span id="install-ios" hidden data-i18n="ui.installIosHint"></span></div>
       <p class="settings-relay-note" data-i18n="settings.relayNote"></p>
@@ -3284,7 +3286,7 @@
     });
     // Anti mis-tap: the main buttons ignore a second tap within 350 ms of the last accepted one (a double tap or a finger that lands twice would start, restart or reload twice); a long press opens no context menu.
     (function () {
-      const GUARDED = "#start-go, #daily-btn, #team-size button, #friends-btn, #settings-btn, #reset-btn, #room-create, #room-join, #lobby-start, #lobby-lock";   // the two lobby toggles too (red team B6: a double tap undid itself)
+      const GUARDED = "#start-go, #daily-btn, #team-size button, #friends-btn, #settings-btn, #reset-btn, #force-end-btn, #room-create, #room-join, #lobby-start, #lobby-lock";   // the two lobby toggles too (red team B6: a double tap undid itself)
       const lastTap = new WeakMap();
       document.addEventListener("click", e => {
         const hit = e.target && e.target.closest ? e.target.closest(GUARDED) : null;
@@ -4737,6 +4739,14 @@
     function resetAllowed() { return !matchStarted || roundNum <= RESET_LAST_ROUND; }
     function resetPressed() {
       if (!resetAllowed()) { floatTexts.push({ x: CANVAS_W / 2, y: 220, text: T("toast.resetLocked", { n: RESET_LAST_ROUND }), color: "#ff7675", alpha: 1.0 }); return; }
+      resetGame(); showStartScreen();
+    }
+    function forceEndMatch() {   // abort/leave any match immediately (even after round 2 or if a room/agent stalls) and return to the start screen
+      closeSettings();
+      if (typeof cancelCharging === "function" && isCharging) cancelCharging(false);
+      if (lobbyMode && relayRoomCode) { lobbyLeave(true); return; }
+      if (relayClient) { try { relayClient.leave(); } catch (_) {} }
+      if (relayPlaying || relayClient || relayRoomCode) endRelayRoom();
       resetGame(); showStartScreen();
     }
     function resetGame() {
