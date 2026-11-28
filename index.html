@@ -90,7 +90,7 @@
     #rotate-hint { display: none; position: absolute; inset: 0; z-index: 90; background: rgba(8,4,16,.94); color: #ffeaa7; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 20px; font-weight: 700; text-align: center; padding: 24px; }
     #rotate-hint .ph { font-size: 56px; }
     @media (max-width: 900px) and (orientation: portrait) { #rotate-hint { display: flex; } }
-    #first-hint { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 10px 18px; border-radius: 14px; background: rgba(20,10,40,.86); border: 1px solid rgba(255,160,60,.75); color: #ffeaa7; font-size: 14px; pointer-events: auto; cursor: pointer; text-align: center; }
+    #first-hint { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 10px 18px; border-radius: 14px; background: rgba(20,10,40,.86); border: 1px solid rgba(255,160,60,.75); color: #ffeaa7; font-size: 14px; pointer-events: none; text-align: center; }
     #first-hint[hidden] { display: none; }
     #first-hint b { font-size: 16px; color: #fff; }
     #disconnect-banner { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); z-index: 45; padding: 6px 16px; border-radius: 999px; background: rgba(34,14,48,.92); border: 1.5px solid #ffd32a; color: #ffeaa7; font-size: 13px; font-weight: 700; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
@@ -4188,6 +4188,7 @@
     });
 
     window.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" && e.buttons === 0 && !isCharging && !shields.player.isDragging && !movePoint) activePointerId = null;
       if (activePointerId !== null && e.pointerId !== activePointerId) return;
       if (movePoint) updateMovePoint(e);
       if (canAimNow() && !shields.player.isDragging && !sling && (e.pointerType === "mouse" || isCharging)) aimFromPointer(e);
@@ -4246,6 +4247,7 @@
     };
     window.addEventListener("pointerup", endPointer);
     window.addEventListener("pointercancel", endPointer);
+    window.addEventListener("blur", () => { activePointerId = null; angleRepeat = null; sling = null; });
 
     // Spacebar Charge Support
     window.addEventListener("keydown", (e) => {
