@@ -1245,6 +1245,16 @@
       hunchback: "hero.hunchback.blurb",
       hag: "hero.hag.blurb"
     };
+    const HERO_STORY = {
+      skeleton: "hero.skeleton.story",
+      wizard: "hero.wizard.story",
+      bat: "hero.bat.story",
+      knight: "hero.knight.story",
+      reaper: "hero.reaper.story",
+      bride: "hero.bride.story",
+      hunchback: "hero.hunchback.story",
+      hag: "hero.hag.story"
+    };
     // Selection screen facts (owner 2026-11-16: the aesthetics are the point; the avatar, the role, the stat bars and the status chips make the choice readable at a glance)
     const HERO_ROLE = { skeleton: "balanced", wizard: "cannon", bat: "control", knight: "tank", reaper: "balanced", bride: "cannon", hunchback: "tank", hag: "control" };
     const HERO_TAGS = { skeleton: ["bleed", "frost"], wizard: ["poison", "arc"], bat: ["slow", "spread"], knight: ["bounce", "drain", "shield"], reaper: ["burn", "flat"], bride: ["poison", "wave"], hunchback: ["bleed", "knock"], hag: ["shock", "stun", "flat"] };
@@ -1382,7 +1392,7 @@
       card.querySelector("img").onerror = () => { const next = availableHeroIds().find(id => id !== shownHero && !heroLockedByTeam(id)); if (next) selectPickedHero(next); };
       hb.appendChild(card);
       const storyBox = document.getElementById("hero-story-box");
-      if (storyBox) storyBox.textContent = T("hero." + shownHero + ".story");
+      if (storyBox) storyBox.textContent = T(HERO_STORY[shownHero]);
       const slotBar = document.getElementById("hero-slots");   // one chip per unit of the team (hidden with one unit); the chip shows that unit's hero, tap to edit it
       if (slotBar) {
         slotBar.innerHTML = ""; slotBar.hidden = teamPick.length < 2;
@@ -4078,10 +4088,10 @@
     // can stay away from the characters. A short pull cancels. The mouse keeps hover-aim plus hold-to-charge.
     const SLING_DEAD_PX = 12, SLING_FULL_PX = 120;
     let sling = null;   // { ax, ay (css px at touch-down), wx, wy, tx, ty (world points of the anchor and the finger, for the picture) }
-    function slingFrom(dx, dy) {   // dx, dy: the finger minus the touch-down point, css px. Returns the raw angle (degrees) and the pull length. The POWER is not taken from the pull: it follows the hold time (owner 2026-11-18).
+    function slingFrom(dx, dy) {   // dx, dy: the finger minus the touch-down point, css px. Supports BOTH direct arrow drag (up-right) and slingshot pull-back (down-left) to avoid thumb occlusion; power follows hold time.
       const d = Math.hypot(dx, dy);
-      // DIRECT ARROW (owner 2026-11-18: "pull the arrow directly"): the finger drags the arrow, so the throw goes the SAME way as the drag (drag up-right = throw up-right).
-      if (dx < -4 || dy > 4) return { angle: NaN, pull: d };   // dragging to the LEFT is the wrong way (the throw would go backwards) and dragging DOWN would throw into the ground: no angle change
+      if (dx <= -4 && dy >= 4) return { angle: Math.atan2(dy, Math.max(-dx, 1)) * 180 / Math.PI, pull: d };   // slingshot pull-back (down-left -> aims up-right, keeps target unoccluded)
+      if (dx < -4 || dy > 4) return { angle: NaN, pull: d };   // dragging up-left or down-right: invalid direction, no angle change
       return { angle: Math.atan2(-dy, Math.max(dx, 1)) * 180 / Math.PI, pull: d };
     }
     function slingStart(e) {
