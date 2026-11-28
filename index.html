@@ -1700,6 +1700,47 @@
       for (let i = from; i < log.length; i++) { const m = log[i]; if (m.type === "action" && m.round === st.round && m.phase === st.phase) return true; }
       return false;
     }
+    function aiPathBlocked(startX, startY, power, angleDeg, dirX, wave, oppSide, checkFence) {   // true if the throw hits a standing fence (when checkFence) or an active enemy floating shield
+      const rad = angleDeg * Math.PI / 180, v0 = power * 13.8, w = effWind(), dt = 1 / 60, wAx = windAccelFor(w, dirX);
+      const sh = oppSide === "left" ? shields.player : shields.ai;
+      const shActive = !!(sh && sh.active);
+      const shHw = shActive ? (sh.w || 80) / 2 + 12 : 0, shHh = shActive ? (sh.hitH || 140) / 2 + 12 : 0;
+      let x = startX, y = startY, vx = v0 * Math.cos(rad) * dirX, vy = -v0 * Math.sin(rad);
+      for (let i = 0; i < 1200; i++) {
+        vx += wAx * dt; vy += GRAVITY * dt;
+        const prevX = x, prevY = y;
+        x += vx * dt; y += vy * dt;
+        if (wave && prevY < GROUND_Y && y > GROUND_Y) { const tCross = (GROUND_Y - prevY) / (y - prevY); x = prevX + (x - prevX) * tCross; y = GROUND_Y; }
+        if (shActive && Math.abs(x - sh.x) <= shHw && Math.abs(y - sh.y) <= shHh) return { blocked: "shield", x, y };
+        if (checkFence && wallHp > 0 && x >= FENCE_X - FENCE_W / 2 && x <= FENCE_X + FENCE_W / 2 && y >= GROUND_Y - FENCE_H) return { blocked: "fence", x, y };
+        if (y >= GROUND_Y && vy > 0) return { blocked: null, x, y };
+        if (x < 0 || x > CANVAS_W) return { blocked: null, x, y };
+      }
+      return { blocked: null, x, y };
+    }
+    function fillerPlanThrow(start, tgtX, dirX, wave, oppSide) {   // 2026-11-29: pick an arc that clears the center fence and active enemy shield for all 8 heroes
+      const angles = [58, 64, 70, 76, 52, 46];
+      let bestClear = null, bestAny = null;
+      for (const ang of angles) {
+        let lo = 18, hi = MAX_POWER;
+        for (let i = 0; i < 18; i++) {
+          const mid = (lo + hi) / 2;
+          const sim = aiPathBlocked(start.x, start.y, mid, ang, dirX, wave, oppSide, false);
+          if ((sim.x < tgtX) === (dirX === 1)) lo = mid; else hi = mid;
+        }
+        const pwr = Math.max(18, Math.min(MAX_POWER, Math.round(((lo + hi) / 2) * 10) / 10));
+        const res = aiPathBlocked(start.x, start.y, pwr, ang, dirX, wave, oppSide, true);
+        const err = Math.abs(res.x - tgtX);
+        const cand = { angle: ang, power: pwr, err, blocked: res.blocked };
+        if (!res.blocked && (!bestClear || err < bestClear.err)) bestClear = cand;
+        if (!bestAny || err < bestAny.err) bestAny = cand;
+        if (bestClear && bestClear.err < 12) break;
+      }
+      const chosen = bestClear || bestAny;
+      const jitter = Math.max(18, Math.min(MAX_POWER, Math.round((chosen.power + (Math.random() * 3 - 1.5)) * 10) / 10));
+      if (!chosen.blocked && !aiPathBlocked(start.x, start.y, jitter, chosen.angle, dirX, wave, oppSide, true).blocked) chosen.power = jitter;
+      return chosen;
+    }
     function maybeTriggerFillerTurn() {
       if (!relayLive() || gameOver || !relayFillers.length) return;
       if (projectiles.length || diceRoll || relayIncoming > 0 || relayMateFlight || relayInbox.length || relayWait) return;
@@ -1731,19 +1772,36 @@
         const dirX = filler.team === "red" ? 1 : -1;
         const oppSide = filler.team === "red" ? "right" : "left";
         const targets = unitsOf(oppSide).filter(t => t.hp > 0);
-        const tgt = targets.length ? targets[0] : unitOf(oppSide);
-        const dist = tgt ? Math.abs(tgt.x - u.x) : 900;
-        const angle = Math.max(32, Math.min(62, Math.round(42 + (dist - 800) * 0.012)));
-        const power = Math.max(48, Math.min(92, Math.round(52 + dist * 0.028 - effWind() * dirX * 2.2)));
+        const tgt = targets.length ? targets.reduce((best, t) => (t.hp < best.hp || (t.hp === best.hp && Math.abs(t.x - u.x) < Math.abs(best.x - u.x))) ? t : best, targets[0]) : unitOf(oppSide);
         const fwd = prof.weapon === "cannonball" ? WIZARD_MUZZLE.fwd : (prof.weapon === "proj_shield" ? 51 : 58);
         const up = prof.weapon === "cannonball" ? WIZARD_MUZZLE.up : (prof.weapon === "proj_shield" ? 73 : 110);
-        const start = { x: round1(u.x + dirX * fwd), y: round1(u.y - up) };
+        const isWave = prof.weapon === "proj_soundwave";
         const worldUnit = TEAM_N > 1 ? worldId : (filler.team === "red" ? "red_1" : "white_1");
-        try {
-          const land = relayFlightLanding(start.x, start.y, power, angle, dirX, prof.weapon === "proj_soundwave");   // the real landing: a made-up one (the target) raised "out of sync" on every computer throw
-          filler.client.sendAction({ round: cur.round, phase: filler.team, unit: worldUnit, kind: "throw", angle, power, start, dirX, claimed_landing: { x: Math.round(land.x), y: Math.round(land.y) } });
-          filler.client.endTurn(cur.round, filler.team);
-        } catch (_) {}
+        const fireFrom = posX => {
+          if (!relayLive() || gameOver) return;
+          const start = { x: round1(posX + dirX * fwd), y: round1(u.y - up) };
+          const plan = fillerPlanThrow(start, tgt ? tgt.x : (dirX > 0 ? 1500 : 420), dirX, isWave, oppSide);
+          const angle = plan.angle, power = plan.power;
+          try {
+            const land = relayFlightLanding(start.x, start.y, power, angle, dirX, isWave);   // the real landing: a made-up one (the target) raised "out of sync" on every computer throw
+            filler.client.sendAction({ round: cur.round, phase: filler.team, unit: worldUnit, kind: "throw", angle, power, start, dirX, claimed_landing: { x: Math.round(land.x), y: Math.round(land.y) } });
+            filler.client.endTurn(cur.round, filler.team);
+          } catch (_) {}
+        };
+        const initStart = { x: round1(u.x + dirX * fwd), y: round1(u.y - up) };
+        const initPlan = fillerPlanThrow(initStart, tgt ? tgt.x : (dirX > 0 ? 1500 : 420), dirX, isWave, oppSide);
+        const nearWall = wallHp > 0 && Math.abs(u.x - FENCE_X) < 380;
+        const wantMove = !(u.slow > 0) && (!!initPlan.blocked || nearWall || Math.random() < 0.30);
+        if (wantMove) {
+          const moveDir = (initPlan.blocked || nearWall) ? -1 : ((tgt && Math.abs(tgt.x - u.x) > 1000) ? 1 : -1);
+          const die = 1 + Math.floor(Math.random() * 6);
+          try {
+            filler.client.sendAction({ round: cur.round, phase: filler.team, unit: worldUnit, kind: "move", die, dirX: moveDir * dirX });
+          } catch (_) {}
+          filler.timer = setTimeout(() => fireFrom(Number.isFinite(u.targetX) ? u.targetX : u.x), 1900);
+        } else {
+          fireFrom(u.x);
+        }
       }, 650);
     }
     function refreshSlotPicker() {
@@ -4228,11 +4286,24 @@
     function aiPlanShot(side, startX, startY, dirX, seenTargetX, seenWind) {   // a random angle, the power that lands the AI's own model at the wanted reach (scaled by what it learned)
       const model = aiModelFor(side);
       const angleMin = AI_ANGLE_MIN_BY_LEVEL[levelFor(side)] || AI_ANGLE_MIN;
-      const angle = angleMin + Math.floor(Math.random() * (AI_ANGLE_MAX - angleMin + 1));
       const want = Math.max(50, (seenTargetX - startX) * dirX), aimReach = want * aiCals[side];
-      let lo = 10, hi = MAX_POWER;
-      for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if ((aiModelLandingX(mid, startX, startY, dirX, angle, seenWind, model) - startX) * dirX < aimReach) lo = mid; else hi = mid; }
-      return { angle, power: (lo + hi) / 2, want };
+      const oppSide = side === "left" ? "right" : "left";
+      const oppShield = oppSide === "left" ? shields.player : shields.ai;
+      const solveFor = ang => {
+        let lo = 10, hi = MAX_POWER;
+        for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if ((aiModelLandingX(mid, startX, startY, dirX, ang, seenWind, model) - startX) * dirX < aimReach) lo = mid; else hi = mid; }
+        return { angle: ang, power: (lo + hi) / 2, want };
+      };
+      let angle = angleMin + Math.floor(Math.random() * (AI_ANGLE_MAX - angleMin + 1));
+      let plan = solveFor(angle);
+      if (oppShield && oppShield.active && typeof aiPathBlocked === "function" && aiPathBlocked(startX, startY, plan.power, plan.angle, dirX, false, oppSide, true).blocked) {
+        for (const tryAng of [62, 68, 74, 78, 56, 48]) {
+          if (tryAng < angleMin) continue;
+          const alt = solveFor(tryAng);
+          if (!aiPathBlocked(startX, startY, alt.power, alt.angle, dirX, false, oppSide, true).blocked) { plan = alt; break; }
+        }
+      }
+      return plan;
     }
     function aiSeenWind(side, trueWind) { const k = levelKnobs(side); return Math.round((trueWind + (Math.random() * 2 - 1) * (k.viewWindNoise + k.windProp * Math.abs(trueWind))) * 10) / 10; }
     function aiMuzzle(unit, dirX) {   // where the shot leaves the hand: the same offsets the throw uses (hero weapon), public
@@ -4489,10 +4560,13 @@
         // The normal knight occasionally spends its turn on the same defend action that Smart can choose deliberately.
         if (ai.profile === "knight" && historyTrajectories.length > 0 && (!shields.ai.active || shields.ai.actions > 0 && Math.random() < 0.35) && tryAiDefend()) return;
 
-        // The AI sometimes does a dice Move first; a moved unit can still attack afterwards
-        if (!(ai.slow > 0) && Math.random() < 0.25) {
+        // The AI sometimes does a dice Move first; a moved unit can still attack afterwards (2026-11-29: also step back if crowded near a standing fence or enemy shield)
+        const nearWall = wallHp > 0 && Math.abs(ai.x - FENCE_X) < 380;
+        const moveProb = (nearWall || shields.player.active) ? 0.55 : 0.25;
+        if (!(ai.slow > 0) && Math.random() < moveProb) {
           const gap = Math.abs(ai.x - player.x);
-          startDiceRoll("ai", (gap > 900 ? 0.75 : 0.35) > Math.random() ? 1 : -1);
+          const dir = nearWall ? -1 : ((gap > 900 ? 0.75 : 0.35) > Math.random() ? 1 : -1);
+          startDiceRoll("ai", dir);
           diceRoll.then = aiAttackNow;
           return;
         }
