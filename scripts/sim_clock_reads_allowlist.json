@@ -156,12 +156,21 @@
   },
   {
    "file": "index.html",
-   "before": "const chosen = bestClear || bestAny;",
-   "needle": "const jitter = Math.max(18, Math.min(MAX_POWER, Math.round((chosen.power + (Math.random() * 14 - 7)) * 10) / 1",
+   "before": "const lv = levelFor(\"right\"), sp = TEAM_N >= 3 ? ({ easy: [3",
+   "needle": "chosen.power = Math.max(18, Math.min(MAX_POWER, Math.round((chosen.power + (Math.random() * 2 - 1) * sp[0]) * ",
    "count": 1,
    "class": "ai_choice",
    "status": "reviewed",
-   "why": "room filler computer aim spread on the host device; the resulting power is sent explicitly in the throw action"
+   "why": "room filler computer power spread by host difficulty level; the resulting power is sent explicitly in the throw action"
+  },
+  {
+   "file": "index.html",
+   "before": "chosen.power = Math.max(18, Math.min(MAX_POWER, Math.round((",
+   "needle": "if (sp[1] > 0) chosen.angle = Math.max(25, Math.min(80, Math.round(chosen.angle + (Math.random() * 2 - 1) * sp",
+   "count": 1,
+   "class": "ai_choice",
+   "status": "reviewed",
+   "why": "room filler computer angle spread on easy difficulty; the resulting angle is sent explicitly in the throw action"
   },
   {
    "file": "index.html",

@@ -1764,8 +1764,9 @@
         if (bestClear && bestClear.err < 12) break;
       }
       const chosen = bestClear || bestAny;
-      const jitter = Math.max(18, Math.min(MAX_POWER, Math.round((chosen.power + (Math.random() * 14 - 7)) * 10) / 10));
-      if (!chosen.blocked && !aiPathBlocked(start.x, start.y, jitter, chosen.angle, dirX, wave, oppSide, true).blocked) chosen.power = jitter;
+      const lv = levelFor("right"), sp = TEAM_N >= 3 ? ({ easy: [35, 8], normal: [22, 0], hard: [14, 0] }[lv] || [22, 0]) : TEAM_N === 2 ? ({ easy: [28, 4], normal: [16, 0], hard: [10, 0] }[lv] || [16, 0]) : ({ easy: [22, 0], normal: [10, 0], hard: [7, 0] }[lv] || [10, 0]);
+      chosen.power = Math.max(18, Math.min(MAX_POWER, Math.round((chosen.power + (Math.random() * 2 - 1) * sp[0]) * 10) / 10));
+      if (sp[1] > 0) chosen.angle = Math.max(25, Math.min(80, Math.round(chosen.angle + (Math.random() * 2 - 1) * sp[1])));
       return chosen;
     }
     function maybeTriggerFillerTurn() {
