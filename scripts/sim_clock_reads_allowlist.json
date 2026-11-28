@@ -120,7 +120,7 @@
   },
   {
    "file": "index.html",
-   "before": "isCharging = false;",
+   "before": "syncCancelAttackBtn();",
    "needle": "if (performance.now() - chargeStart < 250 || chargePower < 12) { // a tap, or a release while the meter is nea",
    "count": 1,
    "class": "ui_input",
