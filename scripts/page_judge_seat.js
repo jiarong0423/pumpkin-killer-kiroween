@@ -15,18 +15,19 @@ const core = require('./hybrid_seat_core');
 const argv = process.argv.slice(2);
 const opt = (name, def) => { const i = argv.indexOf('--' + name); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : def; };
 const relay = opt('relay', ''), code = opt('code', ''), team = opt('team', 'red');
-const invite = opt('invite', ''), name = opt('name', ''), unitsOpt = Number(opt('units', 0));
+const invite = opt('invite', ''), name = opt('name', ''), unitsOpt = Number(opt('units', 0)), claimOpt = Number(opt('claim', 0));
 const heroes = opt('heroes', '').split(',').filter(Boolean);
 const rng = Number(opt('rng', 1)), speed = Number(opt('speed', 1)), gapMs = Number(opt('gap-ms', 130)), turnCap = Number(opt('turn-cap', 0));
 if (!relay || !code || (!invite && !heroes.length) || !['red', 'white'].includes(team)) { console.error('usage: page_judge_seat.js --relay ws://host:port --code CODE --team red|white (--heroes a,b,c | --invite TICKET [--units N] [--name NAME]) [--rng N] [--speed S]'); process.exit(2); }
 if (typeof WebSocket !== 'function') { console.error('page_judge_seat: this Node has no global WebSocket (Node 22 or newer)'); process.exit(2); }
 
-const n = invite ? Math.max(1, Math.min(3, Number.isInteger(unitsOpt) && unitsOpt > 0 ? unitsOpt : (heroes.length || 2))) : heroes.length;
+const n = Math.max(1, Math.min(3, Number.isInteger(unitsOpt) && unitsOpt > 0 ? unitsOpt : (heroes.length || (invite ? 2 : 1))));
 const P = loadPage({ team: n, search: '?team=' + n + '&relay=' + relay + (invite ? '&lobby=1' : ''), seed: rng });
 P.context.Date = class extends Date {};
 core.pacedSocketInstall(gapMs, WebSocket, P.context, Date.now.bind(Date), setTimeout);
 P.context.__cfg = {
   team, heroes: heroes.length ? heroes : ['skeleton'], level: 'normal', rngSeed: rng, speed, maxRealSeconds: 1e9, realSetTimeout: setTimeout, manual: true,
+  claim: claimOpt > 0 ? claimOpt : null, name: name || '',
   lobby: invite ? { code, invite, name } : null, turnCapSeconds: turnCap
 };
 P.eval('(' + core.installSource + ')(__cfg)');

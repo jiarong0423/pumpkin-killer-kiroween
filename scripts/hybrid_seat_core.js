@@ -162,7 +162,7 @@ function installHybridSeat(config) {
   G.__hybridSeat = {
     join: function (code) {
       pickedHero = config.heroes[0]; teamPick = config.heroes.slice();
-      relayClaimCount = config.claim >= 1 && config.claim < config.heroes.length ? config.claim : null;   // unit slot fill: this seat names only its first `claim` heroes (the rest of the team belongs to other seats)
+      relayClaimCount = config.claim >= 1 && config.claim < Math.max(TEAM_N, config.heroes.length) ? config.claim : null;   // unit slot fill: this seat names only its first `claim` heroes (the rest of the team belongs to other seats)
       seats.left = "human"; seats.right = "human"; seats.level = { left: config.level, right: config.level };
       setLocalPerspective(team === "white" ? "right" : "left");
       var client = connectRelay();
@@ -172,7 +172,10 @@ function installHybridSeat(config) {
         if (m.type === "error") relayErrors.push(m.code || "error");
         else if (m.type === "out_of_sync") outOfSync.push(m.round);
       });
-      client.join(code, team);
+      var joinOpts = {};
+      if (config.name) joinOpts.name = config.name;
+      if (config.claim >= 1) joinOpts.claim = config.claim;
+      client.join(code, team, Object.keys(joinOpts).length ? joinOpts : undefined);
       joined = true;
       realSetTimeout(loop, 0);
     },
@@ -213,7 +216,7 @@ function installHybridSeat(config) {
             briefing: briefing, pickAgain: pickAgain, kicked: kicked, joinError: joinError, teamSize: TEAM_N,
             mine: allUnits().filter(function (u) { return owners[u.id] === relaySeatId; }).map(function (u) { return localPerspective.worldUnitId(u.id); }) };
         })() : null,
-        started: started, joined: joined, live: relayLive(), round: roundNum, gameOver: gameOver || null, seed: matchSeed, scene: typeof pickedScene === "string" ? pickedScene : null,
+        started: lobby ? started : (started && relayPlaying), joined: joined, live: relayLive(), round: roundNum, gameOver: gameOver || null, seed: matchSeed, scene: typeof pickedScene === "string" ? pickedScene : null,
         relay: st ? { status: st.status, round: st.round, phase: st.phase, seat: st.seat } : null, myTurn: turn === "player" && !projectiles.length && !diceRoll, turn: turn, projectiles: projectiles.length,
         wallHp: wallHp, wind: localPerspective.wind(wind), activeOwn: localPerspective.worldUnitId(unitOf("left").id), activeFoe: localPerspective.worldUnitId(unitOf("right").id),
         pity: { own: pityMisses.player, foe: pityMisses.ai }, energy: { own: energy.player, foe: energy.ai }, ultUsed: { own: ultUsed.player, foe: ultUsed.ai }, cap: typeof TeamTuning !== "undefined" ? TeamTuning.roundCap(TEAM_N) : 0, outOfSync: outOfSync.length, relayErrors: relayErrors.slice(-5), errors: errors.slice(-3),

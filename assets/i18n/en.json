@@ -188,10 +188,10 @@
   "weather.notice.snow": "Snow: movement halved until round {n}",
   "weather.notice.storm": "Storm: attacks −10%, stronger wind, until round {n}",
   "weather.notice.fog": "Fog: atmosphere only, no effect",
-  "hint.goal": "Hold to charge, release to throw, defeat the opponent",
-  "hint.step1": "① Hold the character to charge",
-  "hint.step2": "② Read the wind, adjust the power",
-  "hint.step3": "③ Release to throw",
+  "hint.goal": "Quick start: Aim → Hold to charge → Read wind",
+  "hint.step1": "① Aim your angle, then hold anywhere to charge",
+  "hint.step2": "② Watch the wind ghost to judge wind",
+  "hint.step3": "③ Release to throw! (tap to dismiss)",
   "role.tank": "TANK",
   "role.cannon": "GLASS CANNON",
   "role.balanced": "BALANCED",
@@ -381,5 +381,10 @@
   "lobby.joinCodeErr": "Enter a 6-character room code",
   "lobby.err.invalidUnits": "A teammate already has that hero: pick another",
   "lobby.joinCodeSame": "That is the room you are in",
-  "lobby.joinCodeOld": "That is an old-style room: open its link instead"
+  "lobby.joinCodeOld": "That is an old-style room: open its link instead",
+  "lobby.roleYou": "You",
+  "lobby.roleHuman": "Human",
+  "lobby.roleAi": "CPU",
+  "lobby.offline": "Reconnecting",
+  "relay.waitReconnect": "⏳ Waiting for {name} to reconnect ({sec}s)…"
 }

@@ -1627,7 +1627,12 @@ class PageJudgeRelay:
             if self.turn_cap_seconds > 0:
                 command.extend(["--turn-cap", str(self.turn_cap_seconds)])
         else:
-            command.extend(["--heroes", ",".join(heroes)])
+            pick = list(self.claim_heroes) if self.claim_heroes else heroes
+            command.extend(["--heroes", ",".join(pick), "--units", str(self.units or session.engine.units_per_side)])
+            if self.claim_heroes:
+                command.extend(["--claim", str(len(self.claim_heroes))])
+            if self.name:
+                command.extend(["--name", self.name])
         try:
             self.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1, cwd=_REPO_ROOT)
         except Exception as exc:

@@ -188,10 +188,10 @@
   "weather.notice.snow": "下雪：移動減半，到第 {n} 回合",
   "weather.notice.storm": "暴風雨：攻擊 −10%，風更強，到第 {n} 回合",
   "weather.notice.fog": "起霧：只有氣氛，沒有效果",
-  "hint.goal": "按住蓄力，放開投擲，打倒對手",
-  "hint.step1": "① 按住角色蓄力",
-  "hint.step2": "② 看風向調整力度",
-  "hint.step3": "③ 放開投擲",
+  "hint.goal": "3 秒上手：調角度 → 長按蓄力 → 看風向",
+  "hint.step1": "① 移動瞄準角度，按住畫面蓄力",
+  "hint.step2": "② 看風鬼飄向判斷風力與風向",
+  "hint.step3": "③ 放開投擲，打倒對手（點此關閉）",
   "role.tank": "坦克",
   "role.cannon": "玻璃砲",
   "role.balanced": "均衡",
@@ -381,5 +381,10 @@
   "lobby.joinCodeErr": "請輸入 6 碼房間",
   "lobby.err.invalidUnits": "那個角色隊友已經選了，請換一個",
   "lobby.joinCodeSame": "你已經在這個房間了",
-  "lobby.joinCodeOld": "那是舊式房間，請用連結加入"
+  "lobby.joinCodeOld": "那是舊式房間，請用連結加入",
+  "lobby.roleYou": "你 · 真人",
+  "lobby.roleHuman": "真人",
+  "lobby.roleAi": "電腦 AI",
+  "lobby.offline": "重連中",
+  "relay.waitReconnect": "⏳ 等待 {name} 重連（{sec}s）…"
 }

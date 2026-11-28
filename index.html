@@ -87,9 +87,11 @@
     #rotate-hint { display: none; position: absolute; inset: 0; z-index: 90; background: rgba(8,4,16,.94); color: #ffeaa7; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 20px; font-weight: 700; text-align: center; padding: 24px; }
     #rotate-hint .ph { font-size: 56px; }
     @media (max-width: 900px) and (orientation: portrait) { #rotate-hint { display: flex; } }
-    #first-hint { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 10px 18px; border-radius: 14px; background: rgba(20,10,40,.82); border: 1px solid rgba(255,160,60,.7); color: #ffeaa7; font-size: 14px; pointer-events: none; text-align: center; }
+    #first-hint { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 10px 18px; border-radius: 14px; background: rgba(20,10,40,.86); border: 1px solid rgba(255,160,60,.75); color: #ffeaa7; font-size: 14px; pointer-events: auto; cursor: pointer; text-align: center; }
     #first-hint[hidden] { display: none; }
     #first-hint b { font-size: 16px; color: #fff; }
+    #disconnect-banner { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); z-index: 45; padding: 6px 16px; border-radius: 999px; background: rgba(34,14,48,.92); border: 1.5px solid #ffd32a; color: #ffeaa7; font-size: 13px; font-weight: 700; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+    #disconnect-banner[hidden] { display: none; }
     .scene-card { width: 200px; padding: 6px; text-align: center; }
     .scene-card .th { height: 72px; border-radius: 8px; background: #120a22 center / cover no-repeat; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; color: #8e7bb5; font-size: 12px; }
     #start-go { margin-top: 6px; padding: 12px 40px; font-size: 20px; font-weight: 700; border-radius: 12px; border: 2px solid #ffd32a; background: linear-gradient(#ff9f43,#e67e22); color: #3b1d00; cursor: pointer; }
@@ -849,7 +851,8 @@
     <div id="turn-curtain" hidden aria-live="assertive"><div><b id="turn-curtain-text"></b><button id="turn-curtain-go" type="button" data-i18n="turnCurtain.go"></button><section id="agent-wait" hidden><b class="aw-title" data-i18n="seat.waitingAgent"></b><div class="aw-body"><div class="aw-left"><canvas id="agent-room-qr" width="1" height="1" aria-label=""></canvas><b id="agent-room-code"></b></div><div class="aw-right"><p class="aw-step" data-i18n="seat.agentStep"></p><code id="agent-cmd"></code><div class="aw-actions"><button id="agent-copy" type="button" data-i18n="seat.copyCommand"></button><button id="agent-cancel" type="button" data-i18n="seat.cancelWait"></button></div></div></div></section></div></div>
     <div id="coin-toss" hidden aria-live="assertive"><div><div id="coin-call" hidden><b data-i18n="coin.call"></b><span><button id="coin-call-heads" type="button" data-i18n="coin.heads"></button><button id="coin-call-tails" type="button" data-i18n="coin.tails"></button></span></div><div id="coin-toss-coin"><img id="coin-toss-head" src="assets/ui/coin_pumpkin_head.png" alt=""><img id="coin-toss-tail" src="assets/ui/coin_pumpkin_tail.png" alt=""></div><b id="coin-toss-result"></b><button id="coin-toss-skip" type="button" data-i18n="coin.skip"></button></div></div>
     <div id="rotate-hint" aria-live="polite"><span class="ph">📱↻</span><span data-i18n="toast.rotatePhone"></span></div>
-    <div id="first-hint" hidden><b data-i18n="hint.goal"></b><span data-i18n="hint.step1"></span><span data-i18n="hint.step2"></span><span data-i18n="hint.step3"></span></div>
+    <div id="first-hint" hidden onclick="hideFirstHint()"><b data-i18n="hint.goal"></b><span data-i18n="hint.step1"></span><span data-i18n="hint.step2"></span><span data-i18n="hint.step3"></span></div>
+    <div id="disconnect-banner" hidden aria-live="polite"></div>
     
     <div id="supply-slot" class="top-supply left" data-i18n-attr="title:supply.title" onclick="useSupply()"><span class="ts-label" data-i18n="supply.label"></span><span class="ts-box"><span id="special-icon"></span></span></div>
     <div id="supply-slot-ai" class="top-supply right" data-i18n-attr="title:supply.aiTitle"><span class="ts-label" data-i18n="supply.aiLabel"></span><span class="ts-box"><span id="special-icon-ai"></span></span></div>
@@ -1571,7 +1574,7 @@
           if (message.seat) setLocalPerspective(message.seat);
           if (message.code) renderRoomDetails(message.code);
           if (typeof message.seat_id === "string") relaySeatId = message.seat_id;
-          if (Array.isArray(message.seats)) relaySeats = message.seats;
+          if (Array.isArray(message.seats)) { relaySeats = message.seats; updateDisconnectBanner(); }
           refreshSlotPicker();
           if (lobbyMode) lobbyOnState(message);
         }
@@ -2028,14 +2031,19 @@
       if (relayIsHost || lobbyHostGone()) { try { relayClient.resetLobby(); } catch (_) { /* the reset comes back as lobby_reset */ } }   // the host left after the match: any player reopens it (red team B7, DESIGN-1)
       else floatTexts.push({ x: CANVAS_W / 2, y: CANVAS_H / 2 + 160, text: T("lobby.waitHost"), color: "#ffd32a", alpha: 1.0 });
     }
-    function lobbyCellNode(c, v, pick) {   // pick: for my own unlocked place, the hero I am about to lock (shown dimmed)
+    function lobbyCellNode(c, v, pick, slotNo) {   // pick: for my own unlocked place, the hero I am about to lock (shown dimmed)
       const li = document.createElement("li"); li.className = "lobby-cell " + c.kind + (c.mine ? " mine" : "") + (c.locked ? " locked" : "") + (c.ai ? " ai" : "") + (c.agent ? " agent" : "");
       const chip = document.createElement("i"); chip.className = "chip"; li.appendChild(chip);
       const main = document.createElement("span"); main.className = "who"; const sub = document.createElement("small");
       if (c.kind === "seat") {
-        main.textContent = c.ai ? T("lobby.ai") : (c.name || T("lobby.unnamed")) + (c.host && c.first ? " 👑" : "");
+        const fallbackName = slotNo ? (T("lobby.unnamed") + " #" + slotNo) : T("lobby.unnamed");
+        main.textContent = c.ai ? T("lobby.ai") : (c.name || fallbackName) + (c.host && c.first ? " 👑" : "");
         const bits = [];
         if (c.agent) bits.push(T("lobby.agentOf", { name: c.invitedByName || T("lobby.unnamed") }));
+        else if (c.ai) bits.push(T("lobby.roleAi"));
+        else bits.push(T(c.mine ? "lobby.roleYou" : "lobby.roleHuman"));
+        const rawSeat = relaySeats.find(s => s.seat_id === c.seatId);
+        if (rawSeat && rawSeat.connected === false) bits.push(T("lobby.offline"));
         bits.push(c.hero ? T("hero." + c.hero + ".tab") : pick ? T("hero." + pick + ".tab") + "?" : "—");
         if (c.locked) bits.push("🔒");
         sub.textContent = bits.join(" · ");
@@ -2076,7 +2084,7 @@
       set("lobby-refresh", el => { el.disabled = !v.refresh.enabled; el.title = v.amHost ? T("lobby.refresh") : hostTip; });
       set("lobby-copy", el => { el.disabled = !v.code; });
       let myIndex = 0;
-      ["red", "white"].forEach(team => set("lobby-cells-" + team, ol => { ol.textContent = ""; (v.teams[team] || []).forEach(c => ol.appendChild(lobbyCellNode(c, v, c.mine && !c.hero ? lobbyPicks[myIndex++] : (c.mine ? (myIndex++, null) : null)))); }));
+      ["red", "white"].forEach(team => set("lobby-cells-" + team, ol => { ol.textContent = ""; (v.teams[team] || []).forEach((c, idx) => ol.appendChild(lobbyCellNode(c, v, c.mine && !c.hero ? lobbyPicks[myIndex++] : (c.mine ? (myIndex++, null) : null), idx + 1))); }));
       set("lobby-me", el => { el.textContent = lobbyName() || T("lobby.unnamed"); });
       set("lobby-heroes", el => {
         el.textContent = "";
@@ -2190,7 +2198,7 @@
     function showFirstHint() {
       const el = document.getElementById("first-hint"); if (!el) return;
       try { if (localStorage.getItem("pk_hint_seen") === "1") return; } catch (_) {}
-      el.hidden = false; clearTimeout(showFirstHint.t); showFirstHint.t = setTimeout(hideFirstHint, 16000);
+      el.hidden = false; clearTimeout(showFirstHint.t); showFirstHint.t = setTimeout(hideFirstHint, 10000);
     }
     function hideFirstHint() {
       const el = document.getElementById("first-hint"); if (el && !el.hidden) { el.hidden = true; try { localStorage.setItem("pk_hint_seen", "1"); } catch (_) {} }
@@ -2322,6 +2330,21 @@
       if (prev) { prev.text = msg; prev.y = 345; prev.age = 0; prev.alpha = 1.0; prev.ttl = 2.5; }
       else floatTexts.push({ x: CANVAS_W / 2, y: 345, text: msg, color: "#a5f3ff", alpha: 1.0, age: 0, ttl: 2.5, fontSize: 18, relayNote: true });
     };
+    function updateDisconnectBanner() {
+      const el = document.getElementById("disconnect-banner"); if (!el) return;
+      clearInterval(updateDisconnectBanner.iv);
+      const off = (relayPlaying && !gameOver) ? relaySeats.find(s => !s.ai && s.team !== "spectator" && s.connected === false) : null;
+      if (!off) { el.hidden = true; el.textContent = ""; return; }
+      let sec = Number.isFinite(off.grace_left) ? Math.max(0, Math.round(off.grace_left)) : 120;
+      const who = off.name || T("lobby.unnamed");
+      const paint = () => { el.textContent = T("relay.waitReconnect", { name: who, sec }); el.hidden = false; };
+      paint();
+      updateDisconnectBanner.iv = setInterval(() => {
+        if (!relayPlaying || gameOver) { clearInterval(updateDisconnectBanner.iv); el.hidden = true; return; }
+        sec = Math.max(0, sec - 1);
+        paint();
+      }, 1000);
+    }
     const round1 = x => Math.round(x * 10) / 10;
     function relayStream(k) {   // a seeded random stream for one throw: the same numbers on every device (shock, lifesteal, bounce count, shuriken spread)
       let st = (matchSeed ^ Math.imul(k + 1, 0x9e3779b1)) >>> 0;
@@ -2450,7 +2473,7 @@
         }
       }
       const mateLeft = m.team === mine;
-      relayNote(mateLeft ? "relay.teammateLeft" : "relay.opponentLeft"); gameOver = mateLeft ? "ai" : "player"; turn = "over"; sfx.hit("ko"); if (gameAudio) gameAudio.playMusic(mateLeft ? "defeat" : "victory");
+      relayNote(mateLeft ? "relay.teammateLeft" : "relay.opponentLeft"); gameOver = mateLeft ? "ai" : "player"; turn = "over"; updateDisconnectBanner(); sfx.hit("ko"); if (gameAudio) gameAudio.playMusic(mateLeft ? "defeat" : "victory");
     }
     function relayAiSeatLeft(m) {   // its team still has a seat: that seat plays its units (new owners are already in relaySnap()); no seat left: the match ends with no result
       if (m.team_empty) { relayNote("relay.aiLeft"); gameOver = "none"; turn = "over"; return; }

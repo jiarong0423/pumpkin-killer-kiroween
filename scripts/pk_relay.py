@@ -58,7 +58,7 @@ UNIT_ID = re.compile(r"^[a-z][a-z0-9_]{0,23}$")   # red team A4/A14: a hero id i
 MAX_SPECTATORS_PER_ROOM = _env_number("PK_RELAY_MAX_SPECTATORS", 12)
 MAX_WRONG_CODES_PER_MINUTE_PER_ADDR = _env_number("PK_RELAY_MAX_WRONG_PER_ADDR", 20)
 ROOM_IDLE_SECONDS = _env_number("PK_RELAY_ROOM_IDLE_SECONDS", 1800, float)
-SEAT_GRACE_SECONDS = _env_number("PK_RELAY_SEAT_GRACE_SECONDS", 60, float)   # a disconnected seat is kept this long for its resume; after it the seat is removed, an empty room is deleted and the remaining seats are told (red-team R6A-3; the lazy check in resume used a hard-coded 60)
+SEAT_GRACE_SECONDS = _env_number("PK_RELAY_SEAT_GRACE_SECONDS", 120, float)   # a disconnected seat is kept this long for its resume (2 min for mobile app-switch/lock-screen safety); after it the seat is removed, an empty room is deleted and the remaining seats are told (red-team R6A-3)
 GATEWAY_TOKEN = os.getenv("PK_RELAY_GATEWAY_TOKEN", "")   # MCP-RISK-A: the hosted MCP gateway proves itself with this one-time random token and then names the real client address; empty = feature off
 TRUST_PROXY = os.getenv("PK_RELAY_TRUST_PROXY", "") == "1"   # behind the Cloudflare tunnel the peer address is the tunnel: take CF-Connecting-IP instead
 # FLOOD-1 (2026-11-25): reconnect storms. The per-address cap above counts OPEN connections only; these count attempts, so a client that connects and drops in a loop,
@@ -215,18 +215,26 @@ class Room:
             self.log.append(dict(message))
         return message
 
-    def seats(self) -> list:
-        return [
-            {"seat_id": entry["seat_id"], "team": entry["team"], "ready": entry["ready"],
-             "units": entry["units"], "claim": max(entry.get("claim", 0), len(entry["units"])), "ai": bool(entry.get("ai")),
-             "name": entry.get("name", ""), "agent": bool(entry.get("agent")), "invited_by": entry.get("invited_by")}
-            for entry in sorted(self.sessions.values(), key=lambda item: item["seat_id"])
-        ]
+    def seats(self, grace_seconds: float = SEAT_GRACE_SECONDS) -> list:
+        now = time.monotonic()
+        out = []
+        for entry in sorted(self.sessions.values(), key=lambda item: item["seat_id"]):
+            connected = bool(entry.get("connected", True))
+            row = {
+                "seat_id": entry["seat_id"], "team": entry["team"], "ready": entry["ready"],
+                "units": entry["units"], "claim": max(entry.get("claim", 0), len(entry["units"])), "ai": bool(entry.get("ai")),
+                "name": entry.get("name", ""), "agent": bool(entry.get("agent")), "invited_by": entry.get("invited_by"),
+                "connected": connected,
+            }
+            if not connected and grace_seconds > 0:
+                row["grace_left"] = max(0, int(round(grace_seconds - (now - entry.get("disconnected_at", now)))))
+            out.append(row)
+        return out
 
-    def state(self, include_code: bool = False) -> Dict[str, Any]:
+    def state(self, include_code: bool = False, grace_seconds: float = SEAT_GRACE_SECONDS) -> Dict[str, Any]:
         message: Dict[str, Any] = {
             "type": "room_state",
-            "seats": self.seats(),
+            "seats": self.seats(grace_seconds=grace_seconds),
             "rules_version": RULES_VERSION,
             "started": self.started,
             "host_seat_id": self.host_seat_id,
@@ -600,7 +608,7 @@ class RelayServer:
     async def _broadcast_state(self, room: Room) -> None:
         # Red team A4/B5: a room state is a snapshot, not an event: it is sent unsequenced and not kept in the log, so the log stays small and a newcomer
         # does not replay old states (a joiner gets the current one in its bootstrap). Clients already treat an unsequenced room_state as current.
-        state = room.state()
+        state = room.state(grace_seconds=self.seat_grace_seconds if self.seat_grace_seconds > 0 else SEAT_GRACE_SECONDS)
         await asyncio.gather(*[self._send(client, state) for client in list(room.clients)], return_exceptions=True)
 
     def _allocate_seat(self, room: Room, team: str) -> str:
