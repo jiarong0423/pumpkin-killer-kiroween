@@ -164,6 +164,8 @@
   "status.burn": "🔥 灼燒",
   "toast.tapCancel": "按住蓄力再放開",
   "toast.slingCancel": "再按久一點再放開",
+  "attack.cancelBtn": "✕ 取消攻擊",
+  "toast.attackCancel": "已取消攻擊，可重新瞄準",
   "hud.you": "我方",
   "hud.opponent": "對手",
   "hud.ult": "大招",

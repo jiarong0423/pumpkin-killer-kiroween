@@ -12,7 +12,7 @@ function fetchPreferWebp(request) {
   if (!alt || !accepts) return fetch(request);
   return fetch(alt).then((response) => (response.ok ? response : fetch(request))).catch(() => fetch(request));
 }
-const CACHE_NAME = "pk-f78442e44b";
+const CACHE_NAME = "pk-d7ea00c5a6";
 const PRECACHE_URLS = [
 // PWA-PRECACHE-BEGIN
   "index.html",

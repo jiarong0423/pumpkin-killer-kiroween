@@ -95,6 +95,9 @@
     #first-hint b { font-size: 16px; color: #fff; }
     #disconnect-banner { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); z-index: 45; padding: 6px 16px; border-radius: 999px; background: rgba(34,14,48,.92); border: 1.5px solid #ffd32a; color: #ffeaa7; font-size: 13px; font-weight: 700; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
     #disconnect-banner[hidden] { display: none; }
+    #cancel-attack-btn { position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%); z-index: 46; min-height: 44px; padding: 6px 18px; border-radius: 999px; border: 2px solid #ff6b81; background: rgba(44, 12, 26, .92); color: #ffd6dc; font: 800 14px var(--font-body, sans-serif); cursor: pointer; white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,.5); transition: transform .12s, background .12s; }
+    #cancel-attack-btn.hot, #cancel-attack-btn:hover { background: #e84118; border-color: #fff; color: #fff; transform: translateX(-50%) scale(1.06); }
+    #cancel-attack-btn[hidden] { display: none !important; }
     .scene-card { width: 200px; padding: 6px; text-align: center; }
     .scene-card .th { height: 72px; border-radius: 8px; background: #120a22 center / cover no-repeat; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; color: #8e7bb5; font-size: 12px; }
     #start-go { margin-top: 6px; padding: 12px 40px; font-size: 20px; font-weight: 700; border-radius: 12px; border: 2px solid #ffd32a; background: linear-gradient(#ff9f43,#e67e22); color: #3b1d00; cursor: pointer; }
@@ -857,6 +860,7 @@
     <div id="rotate-hint" aria-live="polite"><span class="ph">📱↻</span><span data-i18n="toast.rotatePhone"></span></div>
     <div id="first-hint" hidden onclick="hideFirstHint()"><b data-i18n="hint.goal"></b><span data-i18n="hint.step1"></span><span data-i18n="hint.step2"></span><span data-i18n="hint.step3"></span></div>
     <div id="disconnect-banner" hidden aria-live="polite"></div>
+    <button id="cancel-attack-btn" type="button" hidden data-i18n="attack.cancelBtn" onpointerdown="event.stopPropagation();event.preventDefault();cancelCharging(true)"></button>
     
     <div id="supply-slot" class="top-supply left" data-i18n-attr="title:supply.title" onclick="useSupply()"><span class="ts-label" data-i18n="supply.label"></span><span class="ts-box"><span id="special-icon"></span></span></div>
     <div id="supply-slot-ai" class="top-supply right" data-i18n-attr="title:supply.aiTitle"><span class="ts-label" data-i18n="supply.aiLabel"></span><span class="ts-box"><span id="special-icon-ai"></span></span></div>
@@ -3835,6 +3839,25 @@
     // =========================================================================
     // Press & hold charge mechanics
     // =========================================================================
+    function syncCancelAttackBtn() {
+      const b = document.getElementById("cancel-attack-btn");
+      if (b) { b.hidden = !isCharging; if (!isCharging) b.classList.remove("hot"); }
+    }
+    function inCancelAttackBtn(e) {
+      const b = document.getElementById("cancel-attack-btn");
+      if (!b || b.hidden || !e || !Number.isFinite(e.clientX)) return false;
+      const r = b.getBoundingClientRect();
+      return e.clientX >= r.left - 12 && e.clientX <= r.right + 12 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12;
+    }
+    function cancelCharging(showToast) {
+      if (!isCharging) return;
+      const unit = unitOf(activeSide());
+      if (gameAudio) gameAudio.stop("charge", 0.05);
+      isCharging = false; chargePower = 0; sling = null; activePointerId = null;
+      if (unit) { unit.animState = "idle"; unit.animProgress = 0; }
+      syncCancelAttackBtn();
+      if (showToast && unit) floatTexts.push({ x: unit.x, y: unit.y - 200, text: T("toast.attackCancel"), color: "#dfe6e9", alpha: 1.0 });
+    }
     function startCharging() {
       const unit = unitOf(activeSide());
       if (defendMode) { floatTexts.push({ x: unit.x, y: unit.y - 200, text: T("toast.noAttackInDefend"), color: "#ff7675", alpha: 1.0 }); return; }
@@ -3844,6 +3867,7 @@
       unit.animState = "charge";
       unit.animProgress = 0;
       unit.armed = true;
+      syncCancelAttackBtn();
       sfx.charge();
     }
 
@@ -3852,6 +3876,7 @@
       const side = activeSide(), unit = unitOf(side), team = teamOf(side), charges = skillChargesOf(side);
       if (gameAudio) gameAudio.stop("charge", 0.05);
       isCharging = false;
+      syncCancelAttackBtn();
       if (performance.now() - chargeStart < 250 || chargePower < 12) {   // a tap, or a release while the meter is near zero, cancels (mouse and touch alike)
         chargePower = 0; unit.animState = "idle"; unit.animProgress = 0;
         floatTexts.push({ x: unit.x, y: unit.y - 200, text: T(sling ? "toast.slingCancel" : "toast.tapCancel"), color: "#dfe6e9", alpha: 1.0 });
@@ -4203,6 +4228,7 @@
       if (movePoint) updateMovePoint(e);
       if (canAimNow() && !shields.player.isDragging && !sling && (e.pointerType === "mouse" || isCharging)) aimFromPointer(e);
       if (sling && canAimNow()) slingMove(e);
+      if (isCharging) { const cb = document.getElementById("cancel-attack-btn"); if (cb && !cb.hidden) cb.classList.toggle("hot", inCancelAttackBtn(e)); }
       if (defendMode) {
         const rc = canvas.getBoundingClientRect();
         const cx = (e.clientX - rc.left) * (VIEW_W / rc.width) - PAD, cy = (e.clientY - rc.top) * (CANVAS_H / rc.height);
@@ -4249,9 +4275,10 @@
         if (defendMode && !knightPlacing) lockShield();   // owner 2026-11-16: "do not press lock": letting go of the shield places it (the lock button and the shield button still work as before)
         return;
       }
-      if (sling && e && e.type === "pointercancel") { sling = null; isCharging = false; chargePower = 0; if (gameAudio) gameAudio.stop("charge", 0.05); const cu = unitOf(activeSide()); if (cu) { cu.animState = "idle"; cu.animProgress = 0; } return; }   // the system took the touch: no throw
+      if (sling && e && e.type === "pointercancel") { cancelCharging(false); return; }   // the system took the touch: no throw
       if (isCharging) {
-        releaseAndThrow();
+        if (e && inCancelAttackBtn(e)) cancelCharging(true);
+        else releaseAndThrow();
       }
       sling = null;
     };
@@ -4269,7 +4296,7 @@
       if (e.code === "Space" && !e.repeat) {
         startCharging();
       }
-      if (e.code === "Escape") { closeSettings(); toggleHelp(false); actionMenu = false; movePoint = null; cancelDefendMode(); cancelMoveMode(); }
+      if (e.code === "Escape") { closeSettings(); toggleHelp(false); actionMenu = false; movePoint = null; cancelCharging(true); cancelDefendMode(); cancelMoveMode(); }
       if (moveMode && (e.code === "ArrowLeft" || e.code === "KeyA")) chooseMoveDir(-1);
       if (moveMode && (e.code === "ArrowRight" || e.code === "KeyD")) chooseMoveDir(+1);
       if (e.code === "KeyM" && !e.repeat) toggleSound();

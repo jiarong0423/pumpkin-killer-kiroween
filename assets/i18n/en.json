@@ -164,6 +164,8 @@
   "status.burn": "🔥 Burn",
   "toast.tapCancel": "Hold to charge, then release",
   "toast.slingCancel": "Hold a bit longer, then let go",
+  "attack.cancelBtn": "✕ Cancel",
+  "toast.attackCancel": "Throw canceled — aim again",
   "hud.you": "You",
   "hud.opponent": "Opponent",
   "hud.ult": "Ultimate",
