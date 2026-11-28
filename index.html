@@ -36,10 +36,9 @@
       background: radial-gradient(ellipse at 50% 30%, rgba(40,20,70,0.985), rgba(8,4,16,0.995)); backdrop-filter: blur(6px); color: #ffeaa7; font-family: var(--font-body); padding: 16px; overflow: auto; }
     #start-screen.hidden { display: none !important; }   /* !important: html.start-compact #start-screen (phone-sized views, since 86a2cf06) sets display:grid with a higher specificity, and the start screen then stayed on top of the battle after Start */
     #start-screen h1 { font-family: var(--font-display); margin: 0; font-size: clamp(20px, 3vw, 32px); letter-spacing: 4px; text-shadow: 0 0 18px #ff8a1f; }
-    #start-lore { display: none; margin: 0; max-width: calc(100% - 110px); text-align: center; font-size: 11px; line-height: 1.2; color: #d8c8f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .pick-card .story { grid-column: 1 / span 2; margin: 4px 0 0; font-size: 12px; line-height: 1.35; color: #ffe6b3; font-style: italic; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-    html.start-compact #start-lore, html.start-compact .pick-card .story { display: none; }
-    @media (min-width: 900px) and (min-height: 540px) { .start-topbar { grid-template-rows: 26px 16px; align-content: center; } .start-topbar h1 { font-size: clamp(18px, 2.4vw, 26px); } #start-lore { display: block; } }
+    #hero-story-box { grid-column: 2; grid-row: 1; align-self: start; justify-self: stretch; margin: 2px 0 0; padding: 5px 8px; border-radius: 9px; background: rgba(18, 10, 34, 0.78); border: 1px solid rgba(255, 211, 42, 0.38); color: #ffeaa7; font-size: 10.5px; line-height: 1.32; text-align: left; max-height: 108px; overflow: hidden; pointer-events: none; }
+    #hero-slots:not([hidden]) ~ #hero-story-box { display: none; }
+    html.start-compact #hero-story-box { display: none; }
     #start-screen h2 { margin: 6px 0 0; font-size: 16px; color: #a5f3ff; font-weight: 600; }
     .pick-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
     #pick-heroes { width: min(840px, 100%); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -140,7 +139,7 @@
       #start-screen { gap: 3px; padding: 4px; justify-content: center; overflow: hidden; }
       #start-screen h1 { font-size: 16px; letter-spacing: 2px; }
       #start-screen h2 { margin: 0; font-size: 12px; }
-      #start-scene-heading, #pick-scenes, #seat-picker, #room-picker, #install-row, #start-lore, .pick-card .story { display: none; }
+      #start-scene-heading, #pick-scenes, #seat-picker, #room-picker, #install-row { display: none; }
       #pick-heroes { width: min(560px, 100%); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
       .pick-card { height: 112px; padding: 3px; border-radius: 8px; }
       .pick-card .art { flex-direction: row; justify-content: flex-start; gap: 4px; height: 34px; margin: 0; }
@@ -165,7 +164,7 @@
     .start-main { min-height:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
     #hero-carousel { position:relative; min-width:0; min-height:0; display:grid; grid-template-columns:44px minmax(0,1fr) 44px; grid-template-rows:minmax(0,1fr) 44px 14px; gap:4px; align-items:center; }
     #pick-heroes { grid-column:2; grid-row:1; width:100%; max-width:none; height:100%; display:block; }
-    .pick-card { width:100%; height:100%; min-height:0; padding:6px 8px; overflow:hidden; display:grid; grid-template-columns:58px minmax(0,1fr); grid-template-rows:22px 22px 18px 18px auto minmax(0,1fr); column-gap:6px; align-content:start; border-radius:12px; }
+    .pick-card { width:100%; height:100%; min-height:0; padding:6px 8px; overflow:hidden; display:grid; grid-template-columns:58px minmax(0,1fr); grid-template-rows:22px 22px 1fr; column-gap:6px; border-radius:12px; }
     .pick-card .art { grid-row:1 / span 2; height:58px; margin:0; }
     .pick-card .art img { width:54px; height:54px; }
     .pick-card .role { position:static; transform:none; align-self:center; justify-self:start; font-size:12px; padding:1px 5px; }
@@ -818,13 +817,14 @@
   <div id="game-container">
     <canvas id="gameCanvas" width="1920" height="1080"></canvas>
     <div id="start-screen">
-      <header class="start-topbar"><button id="start-lang-btn" type="button" data-i18n-attr="title:lang.title;aria-label:settings.language" onclick="toggleLang()"><span data-i18n="lang.label"></span></button><h1 data-i18n="start.title"></h1><p id="start-lore" data-i18n="start.lore"></p></header>
+      <header class="start-topbar"><button id="start-lang-btn" type="button" data-i18n-attr="title:lang.title;aria-label:settings.language" onclick="toggleLang()"><span data-i18n="lang.label"></span></button><h1 data-i18n="start.title"></h1></header>
       <main class="start-main">
         <section id="hero-carousel" aria-label="Character selection">
           <button id="hero-prev" class="carousel-nav" type="button" data-i18n-attr="aria-label:start.previousHero" onclick="cyclePickedHero(-1)">◀</button>
           <div id="pick-heroes"></div>
           <button id="hero-next" class="carousel-nav" type="button" data-i18n-attr="aria-label:start.nextHero" onclick="cyclePickedHero(1)">▶</button>
           <div id="hero-slots" role="group" aria-label="Team slots" hidden></div>
+          <p id="hero-story-box" aria-live="polite"></p>
           <div id="hero-thumbnails" aria-label="Character thumbnails"></div>
           <p id="hero-lock-note" data-i18n="start.pickHero"></p>
         </section>
@@ -1378,9 +1378,11 @@
       const card = document.createElement("button"); card.type = "button"; card.className = "pick-card sel"; card.dataset.k = shownHero; card.title = T(HERO_BLURB[shownHero]);
       card.innerHTML = `<div class="art"><img src="assets/avatars/avatar_${shownHero}.png" alt=""></div><span class="role ${role}">${TR(ROLE_KEY[role], ROLE_FALLBACK[role])}</span><div class="nm">${hero.name}</div>` +
         `<div class="stat"><b>${TR("stat.hp", "HP")}</b><span class="bar hp"><i style="width:${Math.round(hero.hp / 2.1)}%"></i></span><em>${hero.hp}</em></div>` +
-        `<div class="stat"><b>${TR("stat.atk", "ATK")}</b><span class="bar atk"><i style="width:${Math.round(hero.dmg / 0.32)}%"></i></span><em>${hero.dmg}</em></div><div class="chips">${tags}</div><p class="story">${T("hero." + shownHero + ".story")}</p><span class="tick" aria-hidden="true">✓</span>`;
+        `<div class="stat"><b>${TR("stat.atk", "ATK")}</b><span class="bar atk"><i style="width:${Math.round(hero.dmg / 0.32)}%"></i></span><em>${hero.dmg}</em></div><div class="chips">${tags}</div><span class="tick" aria-hidden="true">✓</span>`;
       card.querySelector("img").onerror = () => { const next = availableHeroIds().find(id => id !== shownHero && !heroLockedByTeam(id)); if (next) selectPickedHero(next); };
       hb.appendChild(card);
+      const storyBox = document.getElementById("hero-story-box");
+      if (storyBox) storyBox.textContent = T("hero." + shownHero + ".story");
       const slotBar = document.getElementById("hero-slots");   // one chip per unit of the team (hidden with one unit); the chip shows that unit's hero, tap to edit it
       if (slotBar) {
         slotBar.innerHTML = ""; slotBar.hidden = teamPick.length < 2;
