@@ -36,6 +36,9 @@
       background: radial-gradient(ellipse at 50% 30%, rgba(40,20,70,0.985), rgba(8,4,16,0.995)); backdrop-filter: blur(6px); color: #ffeaa7; font-family: var(--font-body); padding: 16px; overflow: auto; }
     #start-screen.hidden { display: none !important; }   /* !important: html.start-compact #start-screen (phone-sized views, since 86a2cf06) sets display:grid with a higher specificity, and the start screen then stayed on top of the battle after Start */
     #start-screen h1 { font-family: var(--font-display); margin: 0; font-size: clamp(20px, 3vw, 32px); letter-spacing: 4px; text-shadow: 0 0 18px #ff8a1f; }
+    #start-lore { margin: 2px 0 0; max-width: 720px; text-align: center; font-size: 12.5px; line-height: 1.35; color: #d8c8f5; opacity: .92; }
+    #hero-story-line { margin: 4px auto 0; max-width: 560px; text-align: center; font-size: 12.5px; line-height: 1.35; color: #ffe6b3; font-style: italic; min-height: 1.35em; }
+    html.start-compact #start-lore, html.start-compact #hero-story-line { display: none; }
     #start-screen h2 { margin: 6px 0 0; font-size: 16px; color: #a5f3ff; font-weight: 600; }
     .pick-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
     #pick-heroes { width: min(840px, 100%); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -136,7 +139,7 @@
       #start-screen { gap: 3px; padding: 4px; justify-content: center; overflow: hidden; }
       #start-screen h1 { font-size: 16px; letter-spacing: 2px; }
       #start-screen h2 { margin: 0; font-size: 12px; }
-      #start-scene-heading, #pick-scenes, #seat-picker, #room-picker, #install-row { display: none; }
+      #start-scene-heading, #pick-scenes, #seat-picker, #room-picker, #install-row, #start-lore, #hero-story-line { display: none; }
       #pick-heroes { width: min(560px, 100%); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
       .pick-card { height: 112px; padding: 3px; border-radius: 8px; }
       .pick-card .art { flex-direction: row; justify-content: flex-start; gap: 4px; height: 34px; margin: 0; }
@@ -815,6 +818,7 @@
     <canvas id="gameCanvas" width="1920" height="1080"></canvas>
     <div id="start-screen">
       <header class="start-topbar"><button id="start-lang-btn" type="button" data-i18n-attr="title:lang.title;aria-label:settings.language" onclick="toggleLang()"><span data-i18n="lang.label"></span></button><h1 data-i18n="start.title"></h1></header>
+      <p id="start-lore" data-i18n="start.lore"></p>
       <main class="start-main">
         <section id="hero-carousel" aria-label="Character selection">
           <button id="hero-prev" class="carousel-nav" type="button" data-i18n-attr="aria-label:start.previousHero" onclick="cyclePickedHero(-1)">◀</button>
@@ -822,6 +826,7 @@
           <button id="hero-next" class="carousel-nav" type="button" data-i18n-attr="aria-label:start.nextHero" onclick="cyclePickedHero(1)">▶</button>
           <div id="hero-slots" role="group" aria-label="Team slots" hidden></div>
           <div id="hero-thumbnails" aria-label="Character thumbnails"></div>
+          <p id="hero-story-line" aria-live="polite"></p>
           <p id="hero-lock-note" data-i18n="start.pickHero"></p>
         </section>
         <section id="battlefield-selector" aria-labelledby="start-scene-heading"><h2 id="start-scene-heading" data-i18n="start.pickScene"></h2><div id="pick-scenes"></div></section>
@@ -1377,6 +1382,8 @@
         `<div class="stat"><b>${TR("stat.atk", "ATK")}</b><span class="bar atk"><i style="width:${Math.round(hero.dmg / 0.32)}%"></i></span><em>${hero.dmg}</em></div><div class="chips">${tags}</div><span class="tick" aria-hidden="true">✓</span>`;
       card.querySelector("img").onerror = () => { const next = availableHeroIds().find(id => id !== shownHero && !heroLockedByTeam(id)); if (next) selectPickedHero(next); };
       hb.appendChild(card);
+      const storyEl = document.getElementById("hero-story-line");
+      if (storyEl) storyEl.textContent = T("hero." + shownHero + ".story");
       const slotBar = document.getElementById("hero-slots");   // one chip per unit of the team (hidden with one unit); the chip shows that unit's hero, tap to edit it
       if (slotBar) {
         slotBar.innerHTML = ""; slotBar.hidden = teamPick.length < 2;

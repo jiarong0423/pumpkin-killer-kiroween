@@ -1,8 +1,8 @@
 {
   "charset_base": 379,
   "charset_margin": 2000,
-  "charset_screen": 548,
-  "charset_total": 2619,
+  "charset_screen": 611,
+  "charset_total": 2652,
   "cinzel_source_sha256": "e854e68a388aa50d742a4415c1ae5c17a617ef7956c95a70021d0a4a44f20518",
   "features": {
     "CinzelDecorative-Bold.ttf": [],
@@ -41,16 +41,16 @@
       "sha256": "e854e68a388aa50d742a4415c1ae5c17a617ef7956c95a70021d0a4a44f20518"
     },
     "pk-body-400.woff2": {
-      "bytes": 327732,
-      "sha256": "38eaf96939b9e261db7df6c0e7e89a8198be5987ad26d30104ba5fd21604ba2f"
+      "bytes": 335264,
+      "sha256": "33ec962b0da59e6338529228fe32e51ba9bd5870e4f2ecfd9fe989579b32f258"
     },
     "pk-body-700.woff2": {
-      "bytes": 335756,
-      "sha256": "c48c096a41309dee3c3d10b5a5e0d1af074e7cfd3a8c57e6180144df6bc47329"
+      "bytes": 342900,
+      "sha256": "e5cf54a5862929ef813e34a62cd83d89465a130841176d7e6dc17b682637e9ec"
     },
     "pk-display-cjk-900.woff2": {
-      "bytes": 422584,
-      "sha256": "ee690db8c4b9ceca59683ca97169493b7a64c321916e6cb6b0bf80a466fde4d5"
+      "bytes": 431536,
+      "sha256": "a550ef7f918d845b0c5bcd998d19b5b0c86274c4b99fb21da3e8ca43dfe576d8"
     }
   },
   "flavor": "woff2",
@@ -84,5 +84,5 @@
     ],
     "serif": []
   },
-  "total_bytes": 1148372
+  "total_bytes": 1172000
 }
