@@ -4663,7 +4663,12 @@
       player.stun = player.stunNow = player.stunLast = false; ai.stun = ai.stunLast = ai.stunNow = false; player.poison = 0; ai.poison = 0; player.bleed = 0; ai.bleed = 0; player.burn = 0; ai.burn = 0; player.shock = ai.shock = player.shockNow = false; player.slow = 0; ai.slow = 0; player.slowUsed = false; ai.slowUsed = false; ammo.player = 300; ammo.ai = 300; ultArmed.player = false; ultArmed.ai = false; energy.player = 0; energy.ai = 0; ultUsed.player = 0; ultUsed.ai = 0; fireGone.player = false; fireGone.ai = false; if (typeof Hallucination !== "undefined") { Hallucination.clear(player); Hallucination.clear(ai); } countedThrows.clear(); player.weak = 0; ai.weak = 0; player.armed = true; ai.armed = true; player.recoil = 0; ai.recoil = 0; fxList = [];
       allUnits().forEach(u => { if (u === player || u === ai) return; u.stun = u.stunNow = u.stunLast = false; u.poison = 0; u.bleed = 0; u.burn = 0; u.shock = u.shockNow = false; u.slow = 0; u.slowUsed = false; u.weak = 0; u.armed = true; u.animState = "idle"; u.animProgress = 0; u.onRelease = null; u.angle = 54; if (typeof Hallucination !== "undefined") Hallucination.clear(u); });   // the other units of a team start clean too
       fadeTrails.length = 0;
-      if (matchStarted) { if (ambientSfx) ambientSfx.setMood("battle_calm"); if (gameAudio) { gameAudio.playMusic("battle_calm"); musicMood = "battle_calm"; lowHpBeat = false; gameAudio.stop("low_hp_heartbeat", 0.1); } } else if (gameAudio) { lowHpBeat = false; gameAudio.stop("low_hp_heartbeat", 0.1); }
+      if (gameAudio) {
+        lowHpBeat = false;
+        ["low_hp_heartbeat", "charge", "flight_spear", "flight_shuriken", "flight_cannon", "flight_shield"].forEach(s => gameAudio.stop(s, 0.1));
+        gameAudio.setTension(0);
+        if (matchStarted) { if (ambientSfx) ambientSfx.setMood("battle_calm"); gameAudio.playMusic("battle_calm"); musicMood = "battle_calm"; }
+      }
       applyClassStats();
       shields.player.charges = 2;
       shields.ai.charges = 2;
@@ -4909,14 +4914,11 @@
       if (ambientSfx) { ambientSfx.update(dt); ambientSfx.setWind(Math.abs(effWind()) / 5); }
       if (gameAudio) {
         gameAudio.update(dt);
-        const low = !gameOver && (player.hp <= player.maxHp * 0.3 || ai.hp <= ai.maxHp * 0.3);
-        gameAudio.setTension(low ? 0.8 : (shields.player.active || shields.ai.active ? 0.3 : 0));
-        if (player.hp <= player.maxHp * 0.3 && !gameOver && !lowHpBeat) { lowHpBeat = true; gameAudio.play("low_hp_heartbeat"); }
-        if ((player.hp > player.maxHp * 0.3 || gameOver) && lowHpBeat) { lowHpBeat = false; gameAudio.stop("low_hp_heartbeat", 0.4); }
-        {   // owner 2026-11-18 ("background music too"): the music turns tense when any unit of either team is below 30 percent hp, and calm again when none is (battle_tense was defined but never played)
-          const low = !gameOver && allUnits().some(u => u.hp > 0 && u.hp <= u.maxHp * 0.3), want = low ? "battle_tense" : "battle_calm";
-          if (matchStarted && !gameOver && want !== musicMood) { musicMood = want; gameAudio.playMusic(want); if (ambientSfx) ambientSfx.setMood(want); }
-        }
+        // 2026-11-29 (owner): keep Flow Music battle_calm clean without overlaying the old tension_drone.ogg (which clipped/distorted over the battle track on phone); only keep low_hp_heartbeat for a living low-HP active player unit
+        gameAudio.setTension(0);
+        const wantBeat = matchStarted && !gameOver && player.hp > 0 && player.hp <= player.maxHp * 0.3;
+        if (wantBeat && !lowHpBeat) { lowHpBeat = true; gameAudio.play("low_hp_heartbeat"); }
+        if (!wantBeat && lowHpBeat) { lowHpBeat = false; gameAudio.stop("low_hp_heartbeat", 0.4); }
       }
       if (hitStop > 0) { hitStop -= dt; return; }
       // A human seat receives the same 12-second timer on either side.
