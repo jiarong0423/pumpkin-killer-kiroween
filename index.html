@@ -753,6 +753,7 @@
     #lobby-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
     #lobby-title { margin:0 6px 0 0; font-size:16px; color:#a5f3ff; }
     #lobby-code { font-size:20px !important; font-weight:800; letter-spacing:2px; color:#ffd32a !important; border-color:#ffd32a !important; }
+    #lobby-refresh { display:inline-flex; align-items:center; justify-content:center; min-width:44px; padding:4px 10px; border:1.5px solid #7158e2; background:#1d1238; border-radius:10px; }
     #lobby-count { margin-left:auto; font-weight:700; color:#a5f3ff; }
     #lobby-teams { display:grid; grid-template-columns:1fr 1fr; gap:12px; min-height:0; }
     .lobby-team { min-width:0; border-radius:12px; padding:6px 8px; background:rgba(20,10,40,.72); border:1.5px solid rgba(255,82,82,.55); overflow:auto; }
@@ -773,7 +774,8 @@
     #lobby-heroes .hero-pick-ico { width:24px; height:24px; border-radius:6px; object-fit:cover; flex:0 0 auto; pointer-events:none; }
     #lobby-lock.on { border-color:#ffd32a; background:#3a2a05; } #lobby-lock.due { border-color:#ff8a1f; background:#ff8a1f; color:#2a1400; font-weight:800; }
     #lobby-foot label { display:flex; align-items:center; gap:6px; min-height:40px; font-size:14px; } #lobby-foot input { width:20px; height:20px; }
-    #lobby-start { margin-left:auto; min-width:150px; font-weight:800; background:#ff8a1f !important; color:#2a1400 !important; border-color:#ffd32a !important; }
+    #lobby-start { margin-left:auto; min-width:150px; font-weight:800; background:#ff8a1f !important; color:#2a1400 !important; border-color:#ffd32a !important; transition:background .15s, color .15s, opacity .15s; }
+    #lobby-start.wait-lock { background:#2a1c4a !important; color:#c8b6ee !important; border-color:#5a3f99 !important; opacity:.78; }
     #lobby-wait { flex-basis:100%; margin:0; font-size:13px; color:#ffe9a8; }
     #lobby-invite-box { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; background:rgba(113,88,226,.18); }
     #lobby-invite-text { flex:1 1 60%; margin:0; font-size:12px; word-break:break-all; user-select:text; }
@@ -2062,7 +2064,7 @@
         const bits = [];
         if (c.agent) bits.push(T("lobby.agentOf", { name: c.invitedByName || T("lobby.unnamed") }));
         else if (c.ai) bits.push(T("lobby.roleAi"));
-        else bits.push(T(c.mine ? "lobby.roleYou" : "lobby.roleHuman"));
+        else bits.push(c.mine ? (c.first ? T("lobby.roleYou") : T("lobby.roleYou") + " #" + slotNo) : T("lobby.roleHuman"));
         const rawSeat = relaySeats.find(s => s.seat_id === c.seatId);
         if (rawSeat && rawSeat.connected === false) bits.push(T("lobby.offline"));
         bits.push(c.hero ? T("hero." + c.hero + ".tab") : pick ? T("hero." + pick + ".tab") + "?" : "—");
@@ -2129,7 +2131,7 @@
       [["lobby-allow-ai", "allowAi"], ["lobby-allow-agent", "allowAgents"]].forEach(([id, key]) => set(id, el => { el.checked = !!v.options[key]; el.disabled = !v.options.enabled; const lab = el.closest("label"); if (lab) { lab.title = v.amHost ? "" : hostTip; lab.classList.toggle("host-locked", !v.amHost); } }));
       set("lobby-start", el => {
         el.textContent = T(v.start.pressed ? "lobby.startCancel" : v.start.fillsWithAi ? "lobby.startFill" : "lobby.start");
-        el.disabled = !(v.start.enabled || (v.amHost && v.start.pressed)); el.title = v.amHost ? (v.start.reason === "not_full" ? T("lobby.err.notFull") : "") : hostTip; el.classList.toggle("host-locked", !v.amHost);
+        el.disabled = !(v.start.enabled || (v.amHost && v.start.pressed)); el.title = v.amHost ? (v.start.reason === "not_full" ? T("lobby.err.notFull") : "") : hostTip; el.classList.toggle("host-locked", !v.amHost); el.classList.toggle("wait-lock", !v.myLocked && !v.start.pressed);
       });
       set("lobby-wait", el => {
         const parts = v.waiting.map(w => w.kind === "unlocked" ? T("lobby.waitLock", { name: w.seatId === relaySeatId ? T("lobby.you") : w.ai ? T("lobby.ai") : (w.name || T("lobby.unnamed")) }) : w.kind === "invite" ? T("lobby.waitInvite", { name: w.name || T("lobby.unnamed") }) : T("lobby.waitFree", { team: T(w.team === "red" ? "slot.red" : "slot.white"), n: w.n }));
