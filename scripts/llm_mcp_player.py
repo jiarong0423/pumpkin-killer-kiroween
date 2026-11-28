@@ -33,7 +33,9 @@ import json
 import math
 import os
 import re
+import shutil
 import signal
+import subprocess
 import sys
 import time
 import urllib.error
@@ -273,9 +275,29 @@ def call_anthropic(user_prompt: str, model: str, api_key: str, timeout: float) -
     return extract_json_object(text)
 
 
+def call_claude_cli(user_prompt: str, model: str, timeout: float) -> Dict[str, Any]:
+    claude_bin = shutil.which("claude")
+    if not claude_bin:
+        raise RuntimeError("claude CLI not found on PATH")
+    cmd = [
+        claude_bin, "-p",
+        "--model", model,
+        "--tools", "",
+        "--no-session-persistence",
+        "--system-prompt", SYSTEM_PROMPT,
+        user_prompt,
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    if proc.returncode != 0:
+        raise RuntimeError(f"claude exited {proc.returncode}: {(proc.stderr or proc.stdout).strip()[:160]}")
+    return extract_json_object(proc.stdout)
+
+
 def resolve_provider(requested: str, model_arg: Optional[str]) -> Tuple[str, str]:
     if requested == "auto":
-        if os.getenv("GEMINI_API_KEY"):
+        if shutil.which("claude"):
+            requested = "claude"
+        elif os.getenv("GEMINI_API_KEY"):
             requested = "gemini"
         elif os.getenv("OPENAI_API_KEY"):
             requested = "openai"
@@ -284,6 +306,7 @@ def resolve_provider(requested: str, model_arg: Optional[str]) -> Tuple[str, str
         else:
             requested = "heuristic"
     defaults = {
+        "claude": "haiku",
         "gemini": "gemini-2.5-flash",
         "openai": "gpt-4o-mini",
         "anthropic": "claude-3-5-haiku-latest",
@@ -369,7 +392,9 @@ def decide_shot(
     prompt = build_turn_prompt(seat, active_id, own, foes, state, history, (base_ang, base_pwr))
     t0 = time.monotonic()
     try:
-        if provider == "gemini":
+        if provider == "claude":
+            raw = call_claude_cli(prompt, model, llm_timeout)
+        elif provider == "gemini":
             raw = call_gemini(prompt, model, os.environ["GEMINI_API_KEY"], llm_timeout)
         elif provider == "openai":
             base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
@@ -399,9 +424,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--claim", type=int, default=1, help="Number of unit slots to control (default: 1)")
     parser.add_argument("--hero", choices=VALID_HEROES, default="wizard", help="Hero to pick (default: wizard)")
     parser.add_argument("--name", default="LLMBot", help="Display name in lobby (default: LLMBot)")
-    parser.add_argument("--provider", choices=("auto", "gemini", "openai", "anthropic", "heuristic"), default="auto")
+    parser.add_argument("--provider", choices=("auto", "claude", "gemini", "openai", "anthropic", "heuristic"), default="auto")
     parser.add_argument("--model", default=None, help="Override LLM model name")
-    parser.add_argument("--llm-timeout", type=float, default=7.5, help="Max seconds to wait for LLM API before ballistic fallback (default: 7.5)")
+    parser.add_argument("--llm-timeout", type=float, default=9.0, help="Max seconds to wait for LLM API before ballistic fallback (default: 9.0)")
     args = parser.parse_args(argv)
 
     info = parse_room_input(args.room)
