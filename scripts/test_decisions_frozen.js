@@ -18,7 +18,7 @@ vm.runInContext(block.replace('const HERO_PROFILES', 'HERO_PROFILES'), ctx);
 const H = ctx.HERO_PROFILES;
 
 check('exactly eight heroes with the agreed hp and damage', () => {
-  const want = { skeleton: [150, 24], wizard: [124, 36], bat: [147, 29], knight: [198, 21], reaper: [143, 22], bride: [149, 40], hunchback: [157, 19], hag: [158, 24] };   // 2026-11-18 owner roles: tank +7 percent hp (knight 185 -> 198, hunchback 147 -> 157), glass cannon +10 percent attack (wizard 33 -> 36, bride 36 -> 40), balanced +7 percent attack (skeleton 22 -> 24, reaper 21 -> 22); bat and hag unchanged. Before:   // every hero's HP x1.5 on 2026-11-16 (owner: 'the HP is too low', matches ended in two or three rounds)
+  const want = { skeleton: [150, 29], wizard: [124, 43], bat: [147, 35], knight: [198, 25], reaper: [143, 26], bride: [149, 48], hunchback: [157, 23], hag: [158, 29] };   // 2026-11-28 owner: global attack x1.2 (rounded). Before: 2026-11-18 owner roles: tank +7 percent hp, glass cannon +10 percent attack, balanced +7 percent attack.
   assert.deepStrictEqual(Object.keys(H).sort(), Object.keys(want).sort());
   for (const [k, [hp, dmg]] of Object.entries(want)) { assert.strictEqual(H[k].hp, hp, k + ' hp'); assert.strictEqual(H[k].dmg, dmg, k + ' dmg'); }
 });

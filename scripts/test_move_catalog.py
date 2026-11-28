@@ -38,7 +38,7 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(table["bridge_room_refused"], ["knight", "reaper"])
 
     def test_m1_spec_page_damage_mismatch_is_caught(self):
-        mc.read = with_edit("index.html", "        dmg: 24,\n        tipColor: \"#00cec9\"", "        dmg: 25,\n        tipColor: \"#00cec9\"")
+        mc.read = with_edit("index.html", "        dmg: 29,\n        tipColor: \"#00cec9\"", "        dmg: 30,\n        tipColor: \"#00cec9\"")
         self.assertTrue(any(e.startswith("M1s skeleton") for e in self.errors()), self.errors())
 
     def test_m2_missing_throw_sound_is_caught(self):

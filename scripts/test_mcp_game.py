@@ -201,7 +201,7 @@ def test_eight_heroes_launches_statuses_and_one_unit_mode():
     weather = GameState(seed=5, units=1, hero_red="wizard", hero_white="hag")
     weather.weather = {"attackMult": 0.9}
     weather_result = weather._apply_hit(weather.units["red_1"], weather.units["white_1"], 1400, 800)
-    assert abs(weather_result["damage"] - 32.4) < 1e-9   # wizard 36 x 0.9 since 2026-11-18 (glass cannon +10 percent; 33 x 0.9 = 29.7 on 2026-11-17, 30 x 0.9 = 27 before)
+    assert abs(weather_result["damage"] - 38.7) < 1e-9   # wizard 43 x 0.9 since 2026-11-28 (global attack x1.2; 36 x 0.9 = 32.4 on 2026-11-18)
     print("✅ Eight hero table / status / 1v1 mode Passed!")
 
 

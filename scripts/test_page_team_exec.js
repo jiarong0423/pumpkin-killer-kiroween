@@ -190,15 +190,15 @@ rule2('bride wave falloff in cells of 35 px (owner 2026-11-18): 100 / 75 / 50 pe
 
 rule('bride ultimate bat swarm: ANY hit of the armed wave (also at 60 px from its centre) damages EVERY living enemy unit wherever it stands; a wave that touches nobody calls no swarm', P => {
   const D = P.get('HERO_PROFILES').bride.dmg, swarm = Math.round(D * 1.3 * 10) / 10, wave = Math.round(D * 10) / 10;
-  P.place('right', [1520, 1100, 1900]);                                   // primary dx 20; the others are 400 px away: only the swarm reaches them
+  P.place('right', [1520, 1100, 1900], 200);                              // primary dx 20; the others are 400 px away: only the swarm reaches them
   P.launch(P.projectile({ team: 'player', hero: 'bride', x: 1500, y: GY - 20, extra: { ultThrow: true, ultSwarm: true } })); P.run(5);
   let [a, b, c] = P.units('right');
   near(a.maxHp - a.hp, wave + swarm, 'primary: wave + swarm'); near(b.maxHp - b.hp, swarm, 'far unit: swarm'); near(c.maxHp - c.hp, swarm, 'far unit: swarm');
-  P.reset(); P.place('right', [1520, 1100, 1900]); P.units('right')[2].hp = 0;
+  P.reset(); P.place('right', [1520, 1100, 1900], 200); P.units('right')[2].hp = 0;
   P.launch(P.projectile({ team: 'player', hero: 'bride', x: 1500, y: GY - 20, extra: { ultThrow: true, ultSwarm: true } })); P.run(5);
   [a, b, c] = P.units('right'); near(b.maxHp - b.hp, swarm); assert.strictEqual(c.hp, 0, 'a dead unit is skipped');
   assert.ok(!Array.from(P.get('floatTexts')).some(f => f.x === c.x && /^-/.test(f.text)), 'no swarm number over the dead unit');
-  P.reset(); P.place('right', [1560, 1100, 1900]);                        // dx 60: the wave hits (75 percent) and, since 2026-11-18, the swarm comes too
+  P.reset(); P.place('right', [1560, 1100, 1900], 200);                   // dx 60: the wave hits (75 percent) and, since 2026-11-18, the swarm comes too
   P.launch(P.projectile({ team: 'player', hero: 'bride', x: 1500, y: GY - 20, extra: { ultThrow: true, ultSwarm: true } })); P.run(5);
   [a, b, c] = P.units('right'); near(b.maxHp - b.hp, swarm, 'swarm also after a hit at 60 px'); near(c.maxHp - c.hp, swarm);
   P.reset(); P.place('right', [1900, 1100, 1700]);                        // the wave lands 400 px from the nearest unit: it touches nobody, no swarm
@@ -560,7 +560,7 @@ rule2('comeback: a real hit takes underdog x (1 + pity), never more than 2.3 in 
     return P;
   };
   const dmg = P => { const u = P.units('right')[0]; return r1(u.maxHp - u.hp); };
-  const SK = 24;                                                          // skeleton javelin (22 until 2026-11-17, 24 since the balanced role +7 percent of 2026-11-18); checked below against the page profile; the pins below are SK times the comeback factor
+  const SK = 29;                                                          // skeleton javelin (24 until 2026-11-28, 29 since global attack x1.2); checked below against the page profile; the pins below are SK times the comeback factor
   assert.strictEqual(mk({ team: 3 }).get('HERO_PROFILES').skeleton.dmg, SK, 'fixture: skeleton dmg');
   near(dmg(hit(3, 100, 0, 'skeleton')), SK, 'equal shares, no misses: x1');
   near(dmg(hit(3, 10, 0)), SK * 2, 'own share 0.1: underdog x2');

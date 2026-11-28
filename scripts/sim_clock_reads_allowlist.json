@@ -156,8 +156,35 @@
   },
   {
    "file": "index.html",
-   "before": "const angleMin = AI_ANGLE_MIN_BY_LEVEL[levelFor(side)] || AI",
-   "needle": "const angle = angleMin + Math.floor(Math.random() * (AI_ANGLE_MAX - angleMin + 1));",
+   "before": "const chosen = bestClear || bestAny;",
+   "needle": "const jitter = Math.max(18, Math.min(MAX_POWER, Math.round((chosen.power + (Math.random() * 14 - 7)) * 10) / 1",
+   "count": 1,
+   "class": "ai_choice",
+   "status": "reviewed",
+   "why": "room filler computer aim spread on the host device; the resulting power is sent explicitly in the throw action"
+  },
+  {
+   "file": "index.html",
+   "before": "const nearWall = wallHp > 0 && Math.abs(u.x - FENCE_X) < 380",
+   "needle": "const wantMove = !(u.slow > 0) && (!!initPlan.blocked || nearWall || Math.random() < 0.30);",
+   "count": 1,
+   "class": "ai_choice",
+   "status": "reviewed",
+   "why": "room filler computer move choice on the host device; the chosen move action is sent explicitly to the relay"
+  },
+  {
+   "file": "index.html",
+   "before": "const moveDir = (initPlan.blocked || nearWall) ? -1 : ((tgt ",
+   "needle": "const die = 1 + Math.floor(Math.random() * 6);",
+   "count": 1,
+   "class": "local_dice",
+   "status": "reviewed",
+   "why": "room filler rolls its move die on the host device and sends the integer die value explicitly in the relay move action"
+  },
+  {
+   "file": "index.html",
+   "before": "};",
+   "needle": "let angle = angleMin + Math.floor(Math.random() * (AI_ANGLE_MAX - angleMin + 1));",
    "count": 1,
    "class": "ai_choice",
    "status": "reviewed",
@@ -255,7 +282,7 @@
   },
   {
    "file": "index.html",
-   "before": "// The AI sometimes does a dice Move first; a moved unit can",
+   "before": "const nearWall = wallHp > 0 && Math.abs(ai.x - FENCE_X) < 38",
    "needle": "if (!(ai.slow > 0) && Math.random() < 0.25) {",
    "count": 1,
    "class": "ai_choice",
@@ -265,7 +292,7 @@
   {
    "file": "index.html",
    "before": "const gap = Math.abs(ai.x - player.x);",
-   "needle": "startDiceRoll(\"ai\", (gap > 900 ? 0.75 : 0.35) > Math.random() ? 1 : -1);",
+   "needle": "const dir = nearWall ? -1 : ((gap > 900 ? 0.75 : 0.35) > Math.random() ? 1 : -1);",
    "count": 1,
    "class": "ai_choice",
    "status": "reviewed",
