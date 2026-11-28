@@ -161,7 +161,7 @@ class RoomAllocTests(unittest.IsolatedAsyncioTestCase):
         _, second = await self.join(st["code"], "red", ["wizard"])
         _, third = await self.join(st["code"], "red", ["bat", "hag"])
         self.assertEqual(self.units_of(third, "red"), [["skeleton"], ["wizard"], ["bat"]])
-        _, fourth = await self.join(st["code"], "red", ["x"])
+        _, fourth = await self.join(st["code"], "red", ["knight"])
         self.assertEqual((fourth["type"], fourth.get("code")), ("error", "team_full"), fourth)
 
     # ---- R3: `unready`

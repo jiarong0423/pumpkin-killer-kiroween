@@ -468,20 +468,22 @@ class RelayTeamLogicTests(unittest.IsolatedAsyncioTestCase):
         await red.say(type="ready", team_size=5)
         self.assertEqual(red.error_codes(), ["invalid_team_size"])
         self.assertFalse(red.entry["ready"])
-        await red.say(type="ready", units=["a", "b", "c"])  # more units than the team has room for
+        await red.say(type="ready", units=["skeleton", "wizard", "bat"])  # more units than the team has room for
         self.assertEqual(red.error_codes(), ["invalid_team_size", "invalid_units"])
         self.assertFalse(red.entry["ready"])
-        await red.say(type="ready", units=["a", ""])
+        await red.say(type="ready", units=["skeleton", ""])
         self.assertEqual(red.error_codes()[-1], "invalid_units")
-        await red.say(type="ready", team_size=3, units=["a", "b", "c"])
+        await red.say(type="ready", units=["necromancer"])  # unknown hero id rejected by relay whitelist
+        self.assertEqual(red.error_codes()[-1], "invalid_units")
+        await red.say(type="ready", team_size=3, units=["skeleton", "wizard", "bat"])
         self.assertTrue(red.entry["ready"])
-        self.assertEqual((red.room.team_size, red.entry["units"]), (3, ["a", "b", "c"]))
-        await white.say(type="ready", units=["z"])
+        self.assertEqual((red.room.team_size, red.entry["units"]), (3, ["skeleton", "wizard", "bat"]))
+        await white.say(type="ready", units=["hag"])
         start = red.last("start")
-        self.assertEqual((start["team_size"], start["heroes"]), (3, {"left": ["a", "b", "c"], "right": ["z", None, None]}))
+        self.assertEqual((start["team_size"], start["heroes"]), (3, {"left": ["skeleton", "wizard", "bat"], "right": ["hag", None, None]}))
         # after the start nothing about the roster can change any more
-        await red.say(type="ready", team_size=1, units=["q"])
-        self.assertEqual((red.room.team_size, red.entry["units"]), (3, ["a", "b", "c"]))
+        await red.say(type="ready", team_size=1, units=["knight"])
+        self.assertEqual((red.room.team_size, red.entry["units"]), (3, ["skeleton", "wizard", "bat"]))
 
     async def test_join_rejects_more_units_than_the_team_size(self):
         red, _ = await self.room_of(2, start=False)

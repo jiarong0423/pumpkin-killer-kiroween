@@ -2584,14 +2584,18 @@
       const st = relaySnap();
       firstOpener = st.seat === "red" ? "player" : "ai";   // first_team is red in relay v0; the opener then alternates every round (openerOfRound)
       if (typeof m.scene === "string" && SCENES.some(sc => sc.id === m.scene) && m.scene !== pickedScene) { pickedScene = m.scene; requestScene(pickedScene); weatherCache.round = -1; weatherFxKey = ""; }   // the weather depends on the scene: both devices use the room's
-      const hero = relayOpponentHero();
-      if (heroKnown(hero)) {
-        aiClass = hero;
-        rightHeroes = TEAM_N > 1 ? relayOpponentHeroes().filter(heroKnown).slice(0, TEAM_N) : [];
+      const oppList = relayOpponentHeroes(), firstKnown = oppList.find(heroKnown);
+      if (firstKnown) {
+        aiClass = firstKnown;
+        rightHeroes = TEAM_N > 1 ? oppList.map(h => heroKnown(h) ? h : firstKnown).slice(0, TEAM_N) : [];
         unitsOf("right").forEach((u, i) => { u.profile = rightHeroes[i] || aiClass; requestImage(HERO_PROFILES[u.profile].imgKey); });
-        if (TEAM_N > 1) { const own = fillTeamPick(), listed = (st.heroes && st.heroes.left) || [], mine = leftHeroes = own.map((h, i) => (heroKnown(listed[i]) ? listed[i] : h)).slice(0, TEAM_N); unitsOf("left").forEach((u, i) => { u.profile = mine[i]; requestImage(HERO_PROFILES[u.profile].imgKey); }); currentHero = unitOf("left").profile; }
-        applyClassStats();
       }
+      if (TEAM_N > 1 && st.heroes && Array.isArray(st.heroes.left) && st.heroes.left.length) {
+        const own = fillTeamPick(), listed = st.heroes.left, mine = leftHeroes = own.map((h, i) => (heroKnown(listed[i]) ? listed[i] : h)).slice(0, TEAM_N);
+        unitsOf("left").forEach((u, i) => { u.profile = mine[i]; requestImage(HERO_PROFILES[u.profile].imgKey); });
+        currentHero = unitOf("left").profile;
+      }
+      if (firstKnown || (TEAM_N > 1 && st.heroes && st.heroes.left && st.heroes.left.length)) applyClassStats();
       const curtain = document.getElementById("turn-curtain"); if (curtain) curtain.hidden = true;
       roundNum = 1; selectSkill("normal");
       if (firstOpener === "player") { turn = "player"; turnTimer = TURN_SECONDS; relayGateTurn(); } else relayWaitRemote();

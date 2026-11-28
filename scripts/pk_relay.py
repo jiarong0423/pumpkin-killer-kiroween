@@ -55,6 +55,18 @@ MAX_CONNECTIONS = max(1, _env_number("PK_RELAY_MAX_CONNECTIONS", 520))   # two s
 MAX_CONNECTIONS_PER_ADDR = max(1, _env_number("PK_RELAY_MAX_PER_ADDR", 8))
 MAX_ROOMS_PER_ADDR = max(1, _env_number("PK_RELAY_MAX_ROOMS_PER_ADDR", 8))   # red team A11: one address could hold every room slot with dropped sockets
 UNIT_ID = re.compile(r"^[a-z][a-z0-9_]{0,23}$")   # red team A4/A14: a hero id is a short lowercase word; the pages look it up safely
+def _load_valid_heroes() -> frozenset:
+    fallback = frozenset(("skeleton", "wizard", "bat", "knight", "reaper", "bride", "hunchback", "hag"))
+    try:
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "shared", "heroes.json")
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, dict) and data:
+            return frozenset(k for k in data.keys() if isinstance(k, str) and UNIT_ID.fullmatch(k))
+    except OSError:
+        pass
+    return fallback
+VALID_HERO_IDS = _load_valid_heroes()
 MAX_SPECTATORS_PER_ROOM = _env_number("PK_RELAY_MAX_SPECTATORS", 12)
 MAX_WRONG_CODES_PER_MINUTE_PER_ADDR = _env_number("PK_RELAY_MAX_WRONG_PER_ADDR", 20)
 ROOM_IDLE_SECONDS = _env_number("PK_RELAY_ROOM_IDLE_SECONDS", 1800, float)
@@ -656,7 +668,7 @@ class RelayServer:
     def _parse_units(self, value: Any) -> list:
         if value is None:
             return []
-        if not isinstance(value, list) or len(value) > MAX_UNITS_PER_TEAM or any(not isinstance(unit, str) or not UNIT_ID.fullmatch(unit) for unit in value):
+        if not isinstance(value, list) or len(value) > MAX_UNITS_PER_TEAM or any(not isinstance(unit, str) or not UNIT_ID.fullmatch(unit) or unit not in VALID_HERO_IDS for unit in value):
             raise ValueError
         return list(value)
 
@@ -1112,7 +1124,7 @@ class RelayServer:
             await self._error(websocket, "room_full")
             return None
         try:
-            units = self._parse_units(message.get("units"))
+            units = [] if team == "spectator" else self._parse_units(message.get("units"))
             if team != "spectator" and room.team_match and len(units) > room.team_size:
                 raise ValueError
         except ValueError:
