@@ -63,7 +63,7 @@ Full architecture diagrams, match sequence flows, deployment details, and known 
 | **Backend & Relay** | Python 3.12, `websockets==15.0.1` | Minimal runtime footprint (`requirements.txt`); in-memory WebSocket relay (`scripts/pk_relay.py`) with 6-char room codes, invite tickets, reconnect grace, and rate/size guards. |
 | **AI Agent Interface** | Model Context Protocol (MCP) — stdio & Streamable HTTP | **11 tools** (7 game + 4 room: `join_room`, `lock_hero`, `leave_room`, `wait_for_turn`) via `scripts/mcp_stdio_server.py`, `scripts/pk_mcp_http.py`, and **`PageJudgeRelay`** (`scripts/page_judge_seat.js` running real `index.html` in Node.js 22); strict public-information isolation (`public_throw()`). |
 | **Cross-Runtime Determinism** | Shared JSON + Node.js 22 & Python parity | Shared constants, hit masks, and golden vectors (`shared/*.json`) verified identically in JS (`js/determinism.js`) and Python (`scripts/determinism_py.py`), checked live via `round_hash`. |
-| **Testing & Simulation** | Node.js, Python `unittest`, Headless Chrome | **216 `test_*` scripts** (`112 JS + 1 MJS + 103 Python`) + `sim_team_headless.py`, seeded property-based tests (`scripts/test_properties.js`), mixed 3v3 E2E (`0 out_of_sync`). |
+| **Testing & Simulation** | Node.js, Python `unittest`, Headless Chrome | **219 `test_*` scripts** (`112 JS + 1 MJS + 106 Python`) + `sim_team_headless.py`, seeded property-based tests (`scripts/test_properties.js`). |
 | **Deployment** | Docker (`python:3.12-alpine` + `nginx` + `nodejs`), Coolify | Single-container image (`deploy/Dockerfile.coolify`); Nginx on port 80 proxies loopback-only Python/Node services with container healthchecks. |
 
 ---
@@ -135,7 +135,7 @@ Additional AI coding assistants handled later page wiring, team-battle integrati
 | **JS page vs Python engine flight parity** (both directions, wind & weather) | 67,456 shots each way, 0 mismatches | `docs/rear_rear_weather_wind_20261119.json` |
 | **Team engine simulation** | 6,667 matches at each of 1, 2, and 3 units per side, 20 rule checks, 0 failures | `redteam/evidence/sim_team_full_run2_20261122_summary.txt` |
 | **Built-in AI hit rates** (hits per throw) | Easy `0.141`, Normal `0.332`, Hard `0.462` | `node scripts/test_page_ai_hit_rates.js` |
-| **Full test suite** | `zsh scripts/run_full_suite.sh` gives `205 PASS, 0 FAIL` (plus 18/18 local-socket & `PageJudgeRelay` tests and `test_llm_mcp_player.py`) | `zsh scripts/run_full_suite.sh` |
+| **Full test suite** | `zsh scripts/run_full_suite.sh` gives `205 PASS, 0 FAIL` (14 skipped there; the 17 local-socket tests and `test_llm_mcp_player.py` pass when run one by one) | `zsh scripts/run_full_suite.sh` |
 | **Deployed container E2E** | Built and verified locally on 2026-11-24 (`deploy/entrypoint.sh` changed afterwards and the container was not rebuilt locally for those changes): page, relay, `/mcp` (`PageJudgeRelay` + Node.js 22), and health checks respond through nginx; late join into a started room is refused; foreign origins are blocked | `redteam/evidence/prepush_docker_e2e_20261124.txt` |
 
 Run the test suite:
