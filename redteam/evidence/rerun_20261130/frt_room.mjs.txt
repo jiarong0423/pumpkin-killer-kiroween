@@ -1,0 +1,33 @@
+PASS R-MIRROR-1v1 :: start [["left_0",157,252,252,860,"",157],["right_0",147,1512,1512,860,"bat",147]] wall 100 seed 1571694735 … acts 13 (move 4, ult 2) winner player,ai end [["left_0",40.4,380,380,860,"",157],["right_0",0,1654,1654,860,"bat",147]] wall 100 seed 1571694735
+PASS R-MIRROR-2v2 :: start [["left_0",141,252,252,860,"hunchback",141],["left_1",112,612,612,860,"wizard",112],["right_0",132,1296,1296,860,"bat",132],["right_1",134,1 … acts 14 (move 1, ult 2) winner player,ai end [["left_0",0,252,252,860,"hunchback",141],["left_1",9.8,612,612,860,"wizard",112],["right_0",0,1396,1396,860,"bat",132],["right_1",0,1692,1692,860,"bride",134]] wall 100 seed 1028956294
+PASS R-MIRROR-3v3 :: start [["left_0",149,252,252,860,"hunchback",149],["left_1",118,432,432,860,"wizard",118],["left_2",143,612,612,860,"skeleton",143],["right_0",140 … acts 23 (move 3, ult 3) winner ai,player end [["left_0",0,252,252,860,"hunchback",149],["left_1",0,360,360,860,"wizard",118],["left_2",0,468,468,860,"skeleton",143],["right_0",0,1356,1356,860,"bat",140],["right_1",0,1476,1476,860,"bride",142],["right_2",31.5,1656,1
+PASS R-ULT-heroes :: 14 acts, ult 4: Host ult throw left_0 60/70; Guest ult throw left_0 50/83; Host ult throw left_1 55/74.5; Guest ult throw left_1 70/87.5
+PASS R-SHARE :: Copied! | Copied! | invite {"hidden":false,"dis":true}
+PASS R-SPAM-lobby :: lock after 9 taps true; state after 9 start taps [false,false,false],[false,false,false]
+PASS R-SPAM-throw :: actions sent 1
+PASS R-RESIZE :: 8 acts with 8 resize bursts
+PASS R-BG :: hidden Host throw left_0 50/67.5 | hidden Guest throw left_0 40/88 | hidden Host throw left_0 40/88 | hidden Guest throw left_0 70/80 | hidden Guest throw left_0 70/85 | hidden Host throw left_0 50/88.5
+PASS R-OFFLINE-3s :: act Host throw left_0 55/64.5; during ["busy",2,"null","playing"],["busy",2,"null","reconnecting"]; after ["busy",2,"null",true,"playing",true,false],["player",2,"null",true,"playing",true,false]
+PASS R-OFFLINE-20s :: act Host throw left_0 65/75.5; during ["busy",2,"null","playing"],["busy",2,"null","reconnecting"]; after ["busy",2,"null",true,"playing",true,false],["player",2,"null",true,"playing",true,false]
+PASS R-OFFLINE-45s :: act Host throw left_0 65/61; during ["busy",2,"null","playing"],["busy",2,"null","reconnecting"]; after ["busy",2,"null",true,"playing",true,false],["player",2,"null",true,"playing",true,false]
+PASS R-RELOAD-guest :: self [false,false,"",true]; other after 5 s ["player","over",1,[]]; 結果按鈕後 [lobby, host, over] [true,true,"null"]
+PASS R-RELOAD-host :: self [false,false,"",true]; other after 5 s ["player","over",1,["The other player left. You win."]]; 結果按鈕後 [lobby, host, over] [true,true,"null"]
+PASS R-TABS :: 3 extra tabs [false,null,"That team has no open place"]; late tab [false,"That team has no open place"]
+PASS R-JUDGE-ult-hag-1v1 :: Host hag armed=true 65/102.5; Guest hag armed=true 40/79.5; Host hag armed=true 65/77.5; Guest hag armed=true 35/93.5
+PASS R-JUDGE-ult-hag-3v3 :: Host hag armed=true 50/74.5; Guest hag armed=true 70/84.5; Host hag armed=true 70/80; Guest hag armed=true 65/96
+PASS R-JUDGE-ult-hunchback-1v1 :: Host hunchback armed=true 55/85; Guest hunchback armed=true 55/67.5; Host hunchback armed=true 70/102; Guest hunchback armed=true 50/73.5
+PASS R-JUDGE-ult-bride-3v3 :: Host bride armed=true 65/75; Guest bride armed=true 60/80.5; Host bride armed=true 50/89.5; Guest bride armed=true 70/68
+PASS R-JUDGE-ult-wizard-3v3 :: Host wizard armed=true 65/105; Guest wizard armed=true 65/71.5; Host wizard armed=true 55/101.5; Guest wizard armed=true 65/66
+PASS R-JUDGE-ult-skeleton-3v3 :: Host skeleton armed=true 70/70; Guest skeleton armed=true 55/101.5; Host skeleton armed=true 50/91; Guest skeleton armed=true 70/70.5
+PASS R-FAST-1v1-s61 :: 11 acts
+PASS R-FAST-1v1-s62 :: 9 acts
+PASS R-FAST-1v1-s63 :: 10 acts
+PASS R-FAST-2v2-s61 :: 12 acts
+PASS R-FAST-2v2-s62 :: 13 acts
+PASS R-FAST-2v2-s63 :: 13 acts
+FAIL R-FRIENDS-midmatch-1v1 :: row not tappable (fixed)
+FAIL R-FRIENDS-midmatch-3v3 :: row not tappable (fixed)
+PASS R-ULT-reaper-carry-1 :: guest unit skeleton | armed true | next guest unit reaper armed still false | aim 65/69 flames host [[1598,26,false]] guest [[1598,26,false]] | judge none
+PASS R-ULT-reaper-carry-2 :: guest unit skeleton | armed true | next guest unit reaper armed still false | aim 55/80 flames host [[1598,26,false]] guest [[1598,26,false]] | judge none
+PASS R-ULT-reaper-carry-3 :: guest unit skeleton | armed true | next guest unit reaper armed still false | aim 60/77.5 flames host [[1598,26,false]] guest [[1598,26,false]] | judge none
+TOTAL 32 pass 30 fail 2

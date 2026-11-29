@@ -2352,7 +2352,7 @@
 
     function unlock() {
       try {
-        if (unlocked) return Promise.resolve(true);
+        if (unlocked && (!ctx || ctx.state === 'running')) return Promise.resolve(true);
         if (!getCtx()) {
           warnOnce('no-ctx', 'no AudioContext available, audio disabled');
           return Promise.resolve(false);

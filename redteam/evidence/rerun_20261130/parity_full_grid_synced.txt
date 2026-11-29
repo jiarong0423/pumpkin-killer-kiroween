@@ -1,0 +1,18 @@
+shots per direction 67456 | page/engine + mirror mismatches 0
+rain/snow/fog flight differs from clear at the same wind (pairs): none
+  landing-x difference page vs engine, skeleton  max 0.0 px  mean 0.03 px  (8432 shots)
+  landing-x difference page vs engine, wizard    max 0.1 px  mean 0.03 px  (8432 shots)
+  landing-x difference page vs engine, bat       max 0.0 px  mean 0.03 px  (8432 shots)
+  landing-x difference page vs engine, knight    n/a (bouncing weapon: only who was hit is compared)
+  landing-x difference page vs engine, reaper    max 0.0 px  mean 0.03 px  (8432 shots)
+  landing-x difference page vs engine, bride     max 0.0 px  mean 0.02 px  (8432 shots)
+  landing-x difference page vs engine, hunchback n/a (bouncing weapon: only who was hit is compared)
+  landing-x difference page vs engine, hag       max 0.0 px  mean 0.02 px  (8432 shots)
+skeleton  calm rear-hit pairs   6 | wind +5:  11 hit (kept   0, mean shift 831.7 px) | wind -5:   0 hit (kept   0, mean shift 673.1 px) | storm +5:  11 | storm -5:   0
+wizard    calm rear-hit pairs   6 | wind +5:   7 hit (kept   0, mean shift 790.2 px) | wind -5:   0 hit (kept   0, mean shift 745.4 px) | storm +5:  10 | storm -5:   0
+bat       calm rear-hit pairs   6 | wind +5:  11 hit (kept   0, mean shift 802.6 px) | wind -5:   0 hit (kept   0, mean shift 677.7 px) | storm +5:  10 | storm -5:   0
+knight    calm rear-hit pairs   5 | wind +5:   9 hit (kept   0, mean shift 815.9 px) | wind -5:   0 hit (kept   0, mean shift 672.9 px) | storm +5:  11 | storm -5:   0
+reaper    calm rear-hit pairs   6 | wind +5:   9 hit (kept   0, mean shift 835.9 px) | wind -5:   0 hit (kept   0, mean shift 668.6 px) | storm +5:  10 | storm -5:   0
+bride     calm rear-hit pairs   9 | wind +5:  10 hit (kept   0, mean shift 621.9 px) | wind -5:   0 hit (kept   0, mean shift 861.4 px) | storm +5:  13 | storm -5:   0
+hunchback calm rear-hit pairs   5 | wind +5:  10 hit (kept   0, mean shift 858.3 px) | wind -5:   0 hit (kept   0, mean shift 654.0 px) | storm +5:   8 | storm -5:   0
+hag       calm rear-hit pairs   6 | wind +5:   8 hit (kept   0, mean shift 839.5 px) | wind -5:   0 hit (kept   0, mean shift 665.4 px) | storm +5:  11 | storm -5:   0

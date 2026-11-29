@@ -47,6 +47,38 @@ MAX_WRONG_CODES_PER_MINUTE = 5
 MAX_TEAM_SEATS = 4
 MAX_UNITS_PER_TEAM = 3
 MAX_TEAM_SIZE = 3
+# Aim bounds for a forwarded throw or thrown ultimate (external security review 2026-11-29, item 3: a modified page could send any angle or power,
+# and every receiving page simulated it as sent). Sources: index.html setActiveAngle clamps every human aim to 25..80 whole degrees, AI_ANGLE_MIN/MAX
+# are 25 and 80, MCP submit_action takes angle 25-80; the charge meter runs 0..MAX_POWER and index.html MAX_POWER is 115 (owner 2026-11-19, H15).
+AIM_ANGLE_MIN = 25
+AIM_ANGLE_MAX = 80
+AIM_POWER_MIN = 0
+AIM_POWER_MAX = 115
+
+
+def finite_number(value: Any) -> bool:
+    """A real, finite number. A bool is not a number here, and an int too large for a float is refused instead of raising
+    OverflowError inside the handler (red team R3A: math.isfinite(10 ** 400) raised and dropped the sender's connection)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def aim_error(message: Dict[str, Any]) -> Optional[str]:
+    """The field ("angle" or "power") that makes a throw or thrown ultimate unforwardable, or None. Moves and defends carry no aim.
+    A value must be a real number (not a bool, string or null), finite, and inside the page's own range; the relay still never simulates the throw."""
+    if message.get("kind") not in ("throw", "ultimate"):
+        return None
+    for field, low, high in (("angle", AIM_ANGLE_MIN, AIM_ANGLE_MAX), ("power", AIM_POWER_MIN, AIM_POWER_MAX)):
+        value = message.get(field)
+        if not finite_number(value) or not low <= value <= high:
+            return field
+    return None
+
+
 # Capacity guards for a public URL (owner 2026-11-17: 'if the traffic is too high the resources may not be enough'). Every number is overridable by an environment variable or a RelayServer argument;
 # the defaults are conservative for a small server and are replaced by numbers measured with scripts/relay_load_probe.py. docs/THREAT_MODEL_20261117.md rows T1 and T3.
 # Measured 2026-11-17 (scripts/relay_load_probe.py, 100 rooms): 0.03 MB per idle room, 165 microseconds of CPU per message. The server (Contabo Tokyo: 4 cores, 7.9 GB, 5.2 GB available, load 2.6 to 3.1 because it hosts many apps)
@@ -908,10 +940,9 @@ class RelayServer:
                 return room, entry
             clean_pts = []
             for pt in raw_pts:
-                if (not isinstance(pt, dict) or isinstance(pt.get("x"), bool) or isinstance(pt.get("y"), bool)
-                        or not isinstance(pt.get("x"), (int, float)) or not isinstance(pt.get("y"), (int, float))
-                        or not math.isfinite(pt["x"]) or not math.isfinite(pt["y"])):
-                    await self._error(websocket, "invalid_options", "knight_wall points require numeric x and y")
+                if (not isinstance(pt, dict) or not finite_number(pt.get("x")) or not finite_number(pt.get("y"))
+                        or not (0.0 <= float(pt["x"]) <= 1920.0) or not (0.0 <= float(pt["y"]) <= 860.0)):   # 1920 = CANVAS_W, 860 = GROUND_Y in index.html: wall points sit on or above the ground line
+                    await self._error(websocket, "invalid_options", "knight_wall points require finite x (0..1920) and y (0..860)")
                     return room, entry
                 clean_pts.append({"x": round(float(pt["x"]), 1), "y": round(float(pt["y"]), 1)})
             await self._broadcast(room, {"type": "knight_wall", "seat_id": entry["seat_id"], "team": entry["team"], "points": clean_pts})
@@ -1118,7 +1149,7 @@ class RelayServer:
         if team not in ("red", "white", "spectator"):
             await self._error(websocket, "invalid_seat")
             return None
-        if team != "spectator" and message.get("type") != "create_room" and not room.allow_mcp and (str(message.get("client_kind", "")).lower() == "mcp" or self._addr(websocket).startswith("mcp:")):
+        if team != "spectator" and message.get("type") != "create_room" and not room.allow_mcp and (str(message.get("client_kind", "")).lower() == "mcp" or self._addr(websocket).startswith("mcp:") or message.get("agent") is True):
             # ROOM-FLOW R5: the host switched agents off. An MCP client says so itself (client_kind) or comes through the hosted gateway (its token, see _addr).
             # Both are hints, not a security boundary: a browser-driven agent looks like a person and is not caught here.
             await self._error(websocket, "mcp_disabled", "the host does not allow MCP agents in this room")
@@ -1190,7 +1221,7 @@ class RelayServer:
             entry["briefing"] = self._briefing(room, entry, inviter, ticket)
         room.sessions[entry["seat_token"]] = entry
         room.clients[websocket] = entry
-        if team != "spectator" and not is_ai and ticket is None and not room.started and not any(seat["seat_id"] == room.host_seat_id for seat in room.sessions.values()):
+        if team != "spectator" and not is_ai and ticket is None and not entry.get("agent") and not room.started and not any(seat["seat_id"] == room.host_seat_id for seat in room.sessions.values()):
             room.host_seat_id = entry["seat_id"]   # the host left and only spectators stayed: the next player seat is the host (create_room sets it again right after)
         return entry
 
@@ -1241,6 +1272,11 @@ class RelayServer:
         turn_key = (entry["seat_id"], room.round, room.phase, category)
         if turn_key in room.action_by_turn:
             await self._error(websocket, "action_already_submitted")
+            return
+        bad_aim = aim_error(message)
+        if bad_aim is not None:   # after the duplicate check (a second attack still answers action_already_submitted), before the team's unit is recorded and before the turn is used, so a refused throw locks nothing and a corrected resend is accepted (R2A-F1, R3B)
+            await self._error(websocket, "invalid_%s" % bad_aim, "angle must be a number from %d to %d and power from %d to %d" % (
+                AIM_ANGLE_MIN, AIM_ANGLE_MAX, AIM_POWER_MIN, AIM_POWER_MAX))
             return
         if room.team_match:
             # One active unit per team: its move and its attack in one turn come from the same unit.

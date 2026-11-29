@@ -200,7 +200,7 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         moved = await self.read_type(red, "action")
         self.assertEqual(moved["die"], 4)
         await white.send({"type": "action", "round": 1, "phase": "white", "unit": "white_2",
-                          "kind": "throw", "bounce": 2})
+                          "kind": "throw", "angle": 54, "power": 40, "bounce": 2})
         attacked = await self.read_type(red, "action")
         self.assertEqual(attacked["bounce"], 2)
         await white.send({"type": "action", "round": 1, "phase": "white", "unit": "white_3",
@@ -238,7 +238,7 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         red, white, code, _ = await self.start_pair()
         spectator, _ = await self.client("spectator", code)
         await red.send({"type": "action", "round": 1, "phase": "red", "unit": "red_1",
-                        "kind": "throw", "path": [[1, 2]]})
+                        "kind": "throw", "angle": 54, "power": 40, "path": [[1, 2]]})
         action = await self.read_type(white, "action")
         await white.send({"type": "judge", "ref": action["seq"], "hit": True, "unit": "red_1",
                           "damage": 10, "hp_after": 80, "statuses": []})

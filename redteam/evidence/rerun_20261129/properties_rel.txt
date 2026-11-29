@@ -1,0 +1,7 @@
+ok   - damage is finite and non-negative; timelines are ordered
+ok   - deterministic outputs stay in range
+ok   - round hashes are canonical and reflect rounded positions
+ok   - weather is known, bounded, and deterministic
+ok   - flight terminates and clear-flight range is monotonic without wind
+ok   - all balance pairings finish without numerical dominance (2016 matches)
+test_properties: all 6 properties passed

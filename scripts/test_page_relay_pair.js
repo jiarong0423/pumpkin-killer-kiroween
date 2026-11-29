@@ -10,7 +10,7 @@ const { loadPage } = require('./page_harness');
 let passed = 0;
 function check(name, fn) { try { fn(); passed++; console.log('ok   - ' + name); } catch (e) { process.exitCode = 1; console.error('FAIL - ' + name + '\n       ' + String(e && e.stack ? e.stack.split('\n').slice(0, 4).join('\n       ') : e)); } }
 
-class Hub {   // the part of pk_relay.py the pages rely on, in memory
+class Hub {   // the part of pk_relay.py the pages rely on, in memory: a subset (no rate, size or origin limits, no aim range check; knight_wall as in pk_relay.py); scripts/test_pk_relay.py and test_relay_aim_bounds.py test the real relay
   constructor() { this.clients = []; this.log = []; this.nextSeq = 1; this.seed = 123456789; this.started = false; this.round = 1; this.phase = null; this.firstTeam = 'red'; this.errors = []; this.actions = {}; this.byTurn = new Set(); this.hashes = {}; this.outOfSync = []; this.seen = []; this.teamSize = 1; this.code = 'ABC234'; this.scene = 'graveyard'; }
   connect() {
     const hub = this, c = { queue: [], entry: null, onmessage: null, onopen: null, onclose: null, onerror: null, readyState: 1 };
@@ -61,6 +61,14 @@ class Hub {   // the part of pk_relay.py the pages rely on, in memory
       const ended = this.phase, firstOf = r => 'red';   // fixed first team (owner 2026-11-17): red opens every round
       if (ended === firstOf(this.round)) this.phase = ended === 'red' ? 'white' : 'red'; else { this.round += 1; this.phase = firstOf(this.round); }
       this.broadcast({ type: 'end_turn', round: m.round, phase: ended, next_round: this.round, next_phase: this.phase, seat_id: c.entry.seat_id }); return;
+    }
+    if (m.type === 'knight_wall') {   // as scripts/pk_relay.py (knight_wall branch): only on the sender's turn, 1 to 3 finite points inside 0..1920 x 0..860, rounded to 0.1, sent to every seat
+      if (!this.started || c.entry.team !== this.phase) return this.err(c, 'not_your_turn');
+      const pts = Array.isArray(m.points) ? m.points : [];
+      if (pts.length < 1 || pts.length > 3) return this.err(c, 'invalid_options');
+      if (!pts.every(p => p && typeof p.x === 'number' && typeof p.y === 'number' && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= 1920 && p.y >= 0 && p.y <= 860)) return this.err(c, 'invalid_options');
+      this.broadcast({ type: 'knight_wall', seat_id: c.entry.seat_id, team: c.entry.team, points: pts.map(p => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 })) });
+      return;
     }
     if (m.type === 'round_hash') {
       const h = this.hashes[m.round] || (this.hashes[m.round] = {}); h[c.entry.seat_id] = m.hash;
@@ -212,24 +220,47 @@ check('a turn clock that runs out while the own throw is still in the air does n
   assert.deepStrictEqual([hub.round, hub.phase], [1, 'white']);
 });
 
-check('every hero pair, five rounds each with moves and ultimates: no relay error, never a hash difference, same winner on both pages', () => {
+check('16 hero pairs (each hero against itself and the next), five rounds each with moves and ultimates; every ultimate really fires on both pages (the knight places its Shield Wall through knight_wall): no relay error, never a hash difference, same winner on both pages', () => {
   const H = ['skeleton', 'wizard', 'bat', 'knight', 'reaper', 'bride', 'hunchback', 'hag'];
   const pairs = []; H.forEach((a, i) => { pairs.push([a, a]); pairs.push([a, H[(i + 1) % 8]]); });
+  const fired = {}, walls = {};   // per pair: thrown ultimates that fired on both pages, Shield Walls placed on both pages
   pairs.forEach(([a, b]) => {
     const { hub, A, B } = makePair(a, b);
     for (let r = 0; r < 5 && !A.get('gameOver') && !B.get('gameOver'); r++) for (let k = 0; k < 2 && !A.get('gameOver') && !B.get('gameOver'); k++) {
       const P = [A, B].find(x => x.get('turn') === 'player'), Q = [A, B].find(x => x !== P);
       assert.ok(P, a + ' vs ' + b + ': somebody has the turn (round ' + r + ')');
-      if ((r === 1 || r === 3) && !['knight', 'reaper'].includes(P.get('currentHero'))) { P.eval('energy.player = 3; ultUsed.player = 0; ultArmed.player = true'); Q.eval('energy.ai = 3; ultUsed.ai = 0'); }
+      // all eight heroes, knight and necromancer included (they were left out while their ultimates were local-only; red team docs_parity 2026-11-29 rows 10 and R2B-F2)
+      const ultRound = r === 1 || r === 3, hero = P.get('currentHero');
+      if (ultRound) {
+        P.eval('energy.player = 3; ultUsed.player = 0'); Q.eval('energy.ai = 3; ultUsed.ai = 0');
+        if (hero === 'knight') {   // the knight's ultimate is not thrown: three taps place the Shield Wall, sent as knight_wall (index.html knightBegin / knightPlaceAt / knightFinish)
+          const before = hub.log.filter(m => m.type === 'knight_wall').length;
+          P.eval('knightBegin(); knightPlaceAt(480, 0); knightPlaceAt(600, 0); knightPlaceAt(720, 0)'); pump(hub, [A, B]);
+          assert.strictEqual(hub.log.filter(m => m.type === 'knight_wall').length, before + 1, a + ' vs ' + b + ': the Shield Wall went over the relay once');
+          const mine = P.get('knightPts').map(q => q.x).sort((x, y) => x - y), theirs = Q.get('aiKnightPts').map(q => 1920 - q.x).sort((x, y) => x - y);
+          assert.strictEqual(mine.length, 3, a + ' vs ' + b + ': three wall points on the sender');
+          assert.ok(theirs.length === 3 && theirs.every((x, i) => Math.abs(x - mine[i]) <= 0.1), a + ' vs ' + b + ': the receiver has the same wall, mirrored: ' + JSON.stringify([mine, theirs]));
+          assert.deepStrictEqual([P.get('ultUsed').player, Q.get('ultUsed').ai], [1, 1], a + ' vs ' + b + ': the wall counts as the ultimate on both pages');
+          walls[a + ' vs ' + b] = (walls[a + ' vs ' + b] || 0) + 1;
+        } else P.eval('ultArmed.player = true');
+      }
       if (r === 2) { P.eval('startDiceRoll("player", ' + (k ? 1 : -1) + ')'); pump(hub, [A, B]); }
       P.eval('executeThrow("player", ' + (aimedPower(P) + (r * 3 + k * 5) % 7 - 3) + ', 54)'); pump(hub, [A, B]);
+      if (ultRound && hero !== 'knight') {   // a thrown ultimate must have fired on both pages, not only carried the label
+        assert.deepStrictEqual([P.get('ultUsed').player, Q.get('ultUsed').ai], [1, 1], a + ' vs ' + b + ': ' + hero + ' thrown ultimate fired on both pages (round ' + r + ')');
+        fired[a + ' vs ' + b] = (fired[a + ' vs ' + b] || 0) + 1;
+      }
     }
     assert.deepStrictEqual(hub.errors, [], a + ' vs ' + b + ' relay errors');
     assert.deepStrictEqual(hub.outOfSync, [], a + ' vs ' + b + ' out of sync in rounds ' + hub.outOfSync);
+    assert.ok((fired[a + ' vs ' + b] || 0) + (walls[a + ' vs ' + b] || 0) >= 1, a + ' vs ' + b + ': no ultimate fired');
     const ga = A.get('gameOver'), gb = B.get('gameOver');
     assert.strictEqual(ga === null, gb === null, a + ' vs ' + b + ': both pages agree whether the match is over');
     if (ga) assert.strictEqual(ga === 'player', gb === 'ai', 'same winner');
   });
+  console.log('thrown ultimates fired on both pages per pair: ' + JSON.stringify(fired) + ' | Shield Walls synced per pair: ' + JSON.stringify(walls));
+  ['skeleton', 'wizard', 'bat', 'reaper', 'bride', 'hunchback', 'hag'].forEach(h => assert.ok(Object.keys(fired).some(k => k.startsWith(h + ' vs ') || k.endsWith(' vs ' + h)), h + ': thrown ultimate never fired'));
+  assert.ok(Object.keys(walls).length >= 1, 'knight: Shield Wall never synced');
 });
 
 check('2 v 2 over the hub: team size and heroes arrive, units rotate in step, ids on the wire are unit ids, the team round hash matches on both pages', () => {

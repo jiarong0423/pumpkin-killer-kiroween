@@ -1,0 +1,3 @@
+e2e_local: 3 rounds agree; private item slots hidden
+e2e_local: 2 v 2 team match, 5 rounds agree (2 units fell); divergence reported
+e2e_local: 3 v 3 team match, 5 rounds agree (2 units fell); divergence reported

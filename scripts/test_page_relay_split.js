@@ -11,7 +11,7 @@ const { loadPage } = require('./page_harness');
 let passed = 0;
 function check(name, fn) { try { fn(); passed++; console.log('ok   - ' + name); } catch (e) { process.exitCode = 1; console.error('FAIL - ' + name + '\n       ' + String(e && e.stack ? e.stack.split('\n').slice(0, 4).join('\n       ') : e)); } }
 
-class Hub {   // the part of pk_relay.py the pages rely on, in memory
+class Hub {   // the part of pk_relay.py the pages rely on, in memory: a subset (no rate, size or origin limits, no aim range check, no knight_wall); scripts/test_pk_relay.py and test_relay_aim_bounds.py test the real relay
   constructor() { this.clients = []; this.log = []; this.nextSeq = 1; this.seed = 123456789; this.started = false; this.round = 1; this.phase = null; this.firstTeam = 'red'; this.errors = []; this.actions = {}; this.byTurn = new Set(); this.hashes = {}; this.outOfSync = []; this.seen = []; this.teamSize = 1; this.code = 'ABC234'; this.scene = 'graveyard'; }
   connect() {
     const hub = this, c = { queue: [], entry: null, onmessage: null, onopen: null, onclose: null, onerror: null, readyState: 1 };

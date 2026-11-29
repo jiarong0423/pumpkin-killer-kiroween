@@ -1,0 +1,77 @@
+PASS F-ATK-skeleton :: dmg 29 proj 1 status p0 b2 fundefined s0 shock undefined aim 40/77.5
+PASS F-ATK-wizard :: dmg 43 proj 1 status p2 b0 fundefined s0 shock undefined aim 40/77
+PASS F-ATK-bat :: dmg 35 proj 1 status p0 b0 fundefined s1 shock undefined aim 40/77.5
+PASS F-ATK-knight :: dmg 26.3 proj 1 status p0 b0 fundefined s0 shock undefined aim 50/79
+PASS F-ATK-reaper :: dmg 26 proj 1 status p0 b0 f3 s0 shock undefined aim 40/77.5
+PASS F-ATK-bride :: dmg 48 proj 1 status p2 b0 fundefined s0 shock undefined aim 65/86.5
+PASS F-ATK-hunchback :: dmg 23 proj 1 status p0 b2 fundefined s0 shock undefined aim 40/77.5
+PASS F-ATK-hag :: dmg 29 proj 1 status p0 b0 fundefined s0 shock undefined aim 40/77.5
+PASS F-ULT-skeleton :: dmg 48.8 proj 3 stun true
+PASS F-ULT-wizard :: dmg 75 proj 1 stun false
+PASS F-ULT-bat :: dmg 42 proj 5 stun false
+PASS F-ULT-reaper :: dmg 31.2 proj 3 stun false
+PASS F-ULT-bride :: dmg 75 proj 1 stun false
+PASS F-ULT-hunchback :: dmg 54.5 proj 1 stun false
+PASS F-ULT-hag :: dmg 33.4 proj 1 stun true
+PASS F-ULT-knight :: 3,1,0,player,false,false
+PASS F-ULT-knight-block :: {"hp":198,"max":198,"pts":2,"rounds":2,"a":[35,78]}
+PASS F-ULT-reaper-skip :: {"h":0,"turn":"player","round":2,"php":143,"pmax":143}
+PASS F-ULT-limit :: refused twice
+PASS F-ULT-doubleclick :: true,3,0
+PASS F-ITEM-double :: dmg 60.9
+PASS F-ITEM-heavy :: dmg 43.5
+PASS F-ITEM-heal :: hp 40→92,150,0,player
+PASS F-ITEM-heal-full :: {"hp":150,"max":150,"heal":1,"turn":"player","msg":["HP is full, no need to heal"]}
+PASS F-ITEM-keys-buttons-locked :: [{"double":1,"heavy":1,"heal":1},false,false,50,"busy"]
+PASS F-MOVE-click :: 340→412
+PASS F-MOVE-drag-keys :: 268,true | drag from 268.01827030052885 → 160,true
+PASS F-MOVE-slow :: refused
+PASS F-MOVE-cancel-timeout :: false,busy
+PASS F-DEFEND :: false,3,2,2,540 | block 1,true,0
+PASS F-DEFEND-exhaust :: 3,2,1,0,0,0 badge 0
+PASS F-DEFEND-nonknight :: skill-btn dock-hidden locked
+PASS F-SUPPLY-heal :: crate x 576; 105,1,
+PASS F-SUPPLY-heavy :: crate x 576; 60,2,
+PASS F-SUPPLY-reach :: {"n":400,"bad":[],"badN":0}
+PASS F-WEATHER-clear :: dmg 29 (x1) moved 144 effWind 1
+PASS F-WEATHER-rain :: dmg 26.1 (x0.9) moved 144 effWind 1
+PASS F-WEATHER-snow :: dmg 29 (x1) moved 72 effWind 1
+PASS F-WEATHER-storm :: dmg 26.1 (x0.9) moved 144 effWind 2.5
+PASS F-WEATHER-fog :: dmg 29 (x1) moved 144 effWind 1
+PASS F-WIND--4 :: {"angle":55,"power":112,"miss":0.5083943125713151}
+PASS F-WIND-0 :: {"angle":40,"power":77.5,"miss":1.7193537425698693}
+PASS F-WIND-4 :: {"angle":55,"power":69,"miss":1.6486275456910773}
+PASS F-FENCE :: 92,84,76,68,60,52,44,36,28,20,12,4,0,0
+PASS F-FENCE-knight :: 100/0 100/0 92/0 84/0 76/0 68/0
+PASS F-MODE-1v1 :: winner player round 10 secs 84
+PASS F-MODE-2v2 :: winner ai round 11 secs 94
+PASS F-MODE-3v3 :: winner player round 17 secs 149
+PASS F-DAILY :: [20261129,20261129,-0.8,[396,1476],"clear","wizard",0] | after 再玩一次 dailyCode=0,true,1405090217
+PASS F-SET-portrait :: {"settingsCoveredBy":"rotate-hint","layout":[]}
+PASS F-SET-start-desk :: all toggles; layout(zh) []
+PASS F-SET-start-phone :: all toggles; layout(zh) []
+PASS F-SET-start-small :: all toggles; layout(zh) []
+PASS F-SET-start-tablet :: all toggles; layout(zh) []
+PASS F-SET-start-wide :: all toggles; layout(zh) []
+PASS F-SET-match-desk :: sheet hidden after restart: false
+PASS F-SET-match-phone :: sheet hidden after restart: false
+PASS F-SET-friends-row-match :: hidden
+FAIL F-SET-friends-open-match :: not visible: #settings-friends
+PASS F-SET-space-while-open :: {"projectiles":0,"turn":"player","sheetHidden":true}
+PASS F-SET-timer-while-open :: {"turn":"ai","turnTimer":-1.747005318186723e-13,"round":1}
+PASS F-HINT :: player,12 / player,12
+PASS F-RESULT-again-desk :: false,true,true,1,100
+PASS F-RESULT-back-desk :: false,false,false,1,100
+PASS F-RESULT-again-phone :: false,true,true,1,100
+PASS F-RESULT-back-phone :: false,false,false,1,100
+PASS F-RESULT-again-wide :: false,true,true,1,100
+PASS F-RESULT-back-wide :: false,false,false,1,100
+PASS F-RESULT-spam :: [true,1,"busy",null,100,[["left_0",150,396],["right_0",143,1620]],0]
+PASS F-START-spam :: [true,1,"player",null,100,[["left_0",150,340],["right_0",150,1560]],0]
+PASS F-THROW-spam :: throws 1
+PASS F-THROW-resize :: [["left_0",150],["right_0",121]]
+PASS F-CHARGE-resize :: {"isCharging":false,"turn":"busy","sling":false}
+PASS F-TOUCH-cancel :: {"isCharging":false,"turn":"player","sling":false,"n":0}
+PASS F-THROW-reload :: ok
+PASS F-BG :: [true,2,"player",null,92,[["left_0",150,340],["right_0",150,1560]],0]
+TOTAL 76 pass 75 fail 1

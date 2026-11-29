@@ -94,7 +94,9 @@ verified player record above proves one CLI-routed match.
 non-negative finite damage and ordered ultimate timelines; deterministic values
 in range; canonical round hashes; known, bounded deterministic weather; bounded
 flight with monotonic clear-flight range; and 2,016 balance matches with no
-timeouts or hero average outside 20--80 percent.
+timeouts or hero average outside 8--80 percent (the lower bound is 8 because
+the ghost bride is a glass cannon by the owner's design; see the comment in
+`scripts/test_properties.js` above the bound).
 
 Task 179 recorded four failures: timeline ordering, an invalid rounded-hash
 assumption, flight comparison through the fence, and Bride's balance band

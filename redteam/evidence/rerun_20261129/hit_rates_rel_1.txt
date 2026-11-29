@@ -1,0 +1,1 @@
+test_page_ai_hit_rates: easy 0.141, normal 0.319, hard 0.486 inside the bands

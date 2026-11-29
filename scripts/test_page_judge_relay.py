@@ -180,9 +180,12 @@ class PageJudgeRoomTest(unittest.TestCase):
         self.assertIn("--page-judge", result.stdout)
 
     def test_3v3_ultimate_over_page_judge_relay(self):
-        self.start_pair()
+        self.start_pair(level="easy")
+        import random
+        import sim_team_headless as sim
+        aim_rng = random.Random(3)
         ult_fired = False
-        for _ in range(30):   # was 10: the test hopes plain throws at a fixed aim bring three energy marks, and 10 rounds failed about one run in six (2026-11-22 review); the loop stops as soon as the ultimate fired or the match ended
+        for _ in range(30):
             wait_for(lambda: self.session.phase == "human" or self.session.winner is not None, "wait human turn", 30)
             _, st = self.call("get_public_state")
             if st["winner"] or st["phase"] == "over":
@@ -190,9 +193,11 @@ class PageJudgeRoomTest(unittest.TestCase):
             unit = next(uid for uid, u in sorted(st["units"].items()) if u["team"] == "red" and u["alive"])
 
             def submit(unit_id):
-                # the reaper's ultimate is refused in a room (its flames start on a clock-driven orbit, so two pages simulate different volleys: gap N10); fire it with another unit
-                kind = "ultimate" if st["ultimate_energy"]["red"] >= 3 and not ult_fired and st["units"][unit_id]["class"] != "reaper" else "throw"
-                return kind, self.call("submit_action", {"unit": unit_id, "round": st["round"], "action": {"type": kind, "angle": 54, "power": 64.0}})
+                kind = "ultimate" if st["ultimate_energy"]["red"] >= 3 and not ult_fired else "throw"
+                ang, pwr, _ = sim.aim(aim_rng, self.session.engine, self.session.engine.units[unit_id], None)
+                return kind, self.call("submit_action", {"unit": unit_id, "round": st["round"], "action": {
+                    "type": kind, "angle": max(25, min(80, int(round(ang)))), "power": float(max(20, min(115, round(pwr, 1)))),
+                }})
             atype, (error, payload) = submit(unit)
             if error and "active unit is" in payload["error"]:
                 unit = payload["error"].rsplit("active unit is ", 1)[1].strip()

@@ -2465,10 +2465,14 @@
         return;
       }
       if (m.kind !== "throw" && m.kind !== "ultimate") { relayNote("relay.noItems"); return; }
+      // External security review 2026-11-29 (item 3): the relay refuses an aim outside 25..80 degrees or 0..MAX_POWER (scripts/pk_relay.py aim_error);
+      // this page clamps again (same range as setActiveAngle and the charge meter) so a bypassed or older relay cannot hand it an out-of-range or non-number throw.
+      const aimAngle = Number.isFinite(m.angle) ? Math.max(25, Math.min(80, m.angle)) : 25;
+      const aimPower = Number.isFinite(m.power) ? Math.max(0, Math.min(MAX_POWER, m.power)) : 0;
       if (m.start && m.claimed_landing) {   // protocol section 5: the claimed landing against this device's own flight (the page's fixed-step integrator, this device's wind), within 4 px
         const remoteProfile = u.profile || (u === player ? currentHero : ai.profile);
         const remoteWave = !!(HERO_PROFILES[remoteProfile] && HERO_PROFILES[remoteProfile].weapon === "proj_soundwave");
-        const land = relayFlightLanding(m.start.x, m.start.y, m.power, m.angle, m.dirX, remoteWave);
+        const land = relayFlightLanding(m.start.x, m.start.y, aimPower, aimAngle, m.dirX, remoteWave);
         if (!relayLandingAgrees(land.x, m.claimed_landing.x)) { console.warn("relay claimed landing differs", land.x, m.claimed_landing.x); relayNote("relay.outOfSync"); }
       }
       if (mate) { relayLanded = {}; relayMateFlight = true; setActiveUnit("left", u); }   // a teammate's throw: this page only simulates it, the victim's page judges, the teammate ends the turn
@@ -2478,14 +2482,14 @@
         relayJudge = { ref: m.seq, before: {} }; unitsOf("left").forEach(x => { relayJudge.before[x.id] = x.hp; });
       }
       if (m.kind === "ultimate") { ultArmed[who] = true; if (!mate) aiUltimateCandidate = true; }
-      setAngleOf(side, m.angle);
+      setAngleOf(side, aimAngle);
       const shooter = u;
       shooter.animState = "throw"; shooter.animProgress = 0; shooter.armed = true;
       shooter.onRelease = () => {
         const n0 = projectiles.length;
         remoteApplying = true;
         relayForcedStart = m.start || null;
-        try { executeThrow(who, m.power, m.angle, shooter); } finally { remoteApplying = false; relayForcedStart = null; aiUltimateCandidate = false; }
+        try { executeThrow(who, aimPower, aimAngle, shooter); } finally { remoteApplying = false; relayForcedStart = null; aiUltimateCandidate = false; }
         for (let i = n0; i < projectiles.length; i++) projectiles[i].relayRef = m.seq;
       };
     }

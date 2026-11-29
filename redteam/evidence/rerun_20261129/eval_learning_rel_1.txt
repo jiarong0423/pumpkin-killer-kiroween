@@ -1,0 +1,19 @@
+Baseline agent, history-only learning. 5 seeds, target red_3 at fixed x, angle 62
+round | hit rate | mean |error| px
+    1 |       0% |    376.8
+    2 |       0% |    368.3
+    3 |       0% |    377.0
+    4 |      20% |    336.1
+    5 |      20% |    352.3
+    6 |       0% |    304.6
+    7 |      40% |    295.3
+    8 |      20% |    314.5
+    9 |      20% |    312.3
+   10 |      20% |    224.6
+mean error rounds 1-5: 362.1 px | rounds 6-10: 290.3 px
+  seed 101: 305.5 -> 284.6
+  seed 202: 127.3 -> 128.1
+  seed 303: 418.3 -> 131.0
+  seed 404: 484.5 -> 466.4
+  seed 505: 474.9 -> 441.1
+OK: error fell by 20%

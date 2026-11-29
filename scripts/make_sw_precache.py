@@ -65,12 +65,12 @@ def wanted_files():
 
 
 def cache_name(paths):
-    """Derive a cache version from the ordered asset list and their byte sizes."""
+    """Derive a cache version from the ordered asset list and each file's content (a same-size edit changes it too; red team 2026-11-29 R2A P2-13)."""
     digest = hashlib.sha256()
     for path in paths:
         digest.update(path.encode("utf-8"))
         digest.update(b"\0")
-        digest.update(str((ROOT / path).stat().st_size).encode("ascii"))
+        digest.update(hashlib.sha256((ROOT / path).read_bytes()).digest())
         digest.update(b"\n")
     return "pk-" + digest.hexdigest()[:10]
 

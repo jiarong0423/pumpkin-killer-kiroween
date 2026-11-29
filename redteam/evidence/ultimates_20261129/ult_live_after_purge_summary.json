@@ -1,0 +1,372 @@
+{
+ "checks": {
+  "room_code_agent_joined": {
+   "pass": true,
+   "detail": {
+    "ok": true,
+    "code": "57EEFN",
+    "seat": "red",
+    "seat_id": "",
+    "units": 2,
+    "claim": 1,
+    "started": false,
+    "phase": "human",
+    "round": 1,
+    "next": "Call wait_for_turn until status is 'your_turn'."
+   }
+  },
+  "room_code_agent_label_not_human": {
+   "pass": true,
+   "detail": [
+    "CodeBotCPU · Nun · 🔒✕"
+   ]
+  },
+  "both_ultimates_used": {
+   "pass": true,
+   "detail": {
+    "Host": 2,
+    "Guest": 2
+   }
+  },
+  "necro_flames_seen_on_both": {
+   "pass": true,
+   "detail": {
+    "Host": 3,
+    "Guest": 3
+   }
+  },
+  "knight_wall_same_on_both": {
+   "pass": true,
+   "detail": {
+    "guest": [
+     1280,
+     1420,
+     1540
+    ],
+    "host": [
+     1280,
+     1420,
+     1540
+    ]
+   }
+  },
+  "settled_states_agree": {
+   "pass": true,
+   "detail": {
+    "samples": 10,
+    "differing": 0
+   }
+  },
+  "final_health_agrees": {
+   "pass": true,
+   "detail": {
+    "host": "left_0=0,left_1=0,right_0=0,right_1=77.3",
+    "guest": "left_0=0,left_1=0,right_0=0,right_1=77.3"
+   }
+  },
+  "no_differs_lines": {
+   "pass": true,
+   "detail": []
+  }
+ },
+ "problems": [],
+ "samples": [
+  {
+   "round": 3,
+   "same": true,
+   "host": {
+    "hp": "left_0=129,left_1=71.5,right_0=156.4,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 3,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=129,left_1=71.5,right_0=156.4,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 3,
+    "over": "null"
+   }
+  },
+  {
+   "round": 5,
+   "same": true,
+   "host": {
+    "hp": "left_0=70.5,left_1=69.5,right_0=95.7,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 5,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=70.5,left_1=69.5,right_0=95.7,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 5,
+    "over": "null"
+   }
+  },
+  {
+   "round": 5,
+   "same": true,
+   "host": {
+    "hp": "left_0=70.5,left_1=69.5,right_0=66.6,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 5,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=70.5,left_1=69.5,right_0=66.6,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 5,
+    "over": "null"
+   }
+  },
+  {
+   "round": 7,
+   "same": true,
+   "host": {
+    "hp": "left_0=68.5,left_1=69.5,right_0=62.6,right_1=77.3",
+    "whiteWall": [
+     1420,
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 7,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=68.5,left_1=69.5,right_0=62.6,right_1=77.3",
+    "whiteWall": [
+     1420,
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 7,
+    "over": "null"
+   }
+  },
+  {
+   "round": 7,
+   "same": true,
+   "host": {
+    "hp": "left_0=68.5,left_1=69.5,right_0=62.6,right_1=77.3",
+    "whiteWall": [
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 7,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=68.5,left_1=69.5,right_0=62.6,right_1=77.3",
+    "whiteWall": [
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 7,
+    "over": "null"
+   }
+  },
+  {
+   "round": 8,
+   "same": true,
+   "host": {
+    "hp": "left_0=68.5,left_1=69.5,right_0=60.6,right_1=77.3",
+    "whiteWall": [
+     1297,
+     1420,
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 8,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=68.5,left_1=69.5,right_0=60.6,right_1=77.3",
+    "whiteWall": [
+     1297,
+     1420,
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 8,
+    "over": "null"
+   }
+  },
+  {
+   "round": 9,
+   "same": true,
+   "host": {
+    "hp": "left_0=2,left_1=69.5,right_0=3.9,right_1=77.3",
+    "whiteWall": [
+     1297,
+     1420,
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 9,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=2,left_1=69.5,right_0=3.9,right_1=77.3",
+    "whiteWall": [
+     1297,
+     1420,
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 9,
+    "over": "null"
+   }
+  },
+  {
+   "round": 10,
+   "same": true,
+   "host": {
+    "hp": "left_0=1,left_1=69.5,right_0=3.9,right_1=77.3",
+    "whiteWall": [
+     1297,
+     1420,
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 10,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=1,left_1=69.5,right_0=3.9,right_1=77.3",
+    "whiteWall": [
+     1297,
+     1420,
+     1540
+    ],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 10,
+    "over": "null"
+   }
+  },
+  {
+   "round": 11,
+   "same": true,
+   "host": {
+    "hp": "left_0=1,left_1=7.3,right_0=3.9,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 11,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=1,left_1=7.3,right_0=3.9,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 11,
+    "over": "null"
+   }
+  },
+  {
+   "round": 12,
+   "same": true,
+   "host": {
+    "hp": "left_0=0,left_1=5.3,right_0=5.2,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 12,
+    "over": "null"
+   },
+   "guest": {
+    "hp": "left_0=0,left_1=5.3,right_0=5.2,right_1=77.3",
+    "whiteWall": [],
+    "redWall": 0,
+    "flying": 0,
+    "inbox": 0,
+    "dice": false,
+    "round": 12,
+    "over": "null"
+   }
+  }
+ ],
+ "armed": 2,
+ "final": {
+  "host": {
+   "hp": "left_0=0,left_1=0,right_0=0,right_1=77.3",
+   "whiteWall": [],
+   "redWall": 0,
+   "flying": 0,
+   "inbox": 1,
+   "dice": false,
+   "round": 12,
+   "over": "ai"
+  },
+  "guest": {
+   "hp": "left_0=0,left_1=0,right_0=0,right_1=77.3",
+   "whiteWall": [],
+   "redWall": 0,
+   "flying": 0,
+   "inbox": 0,
+   "dice": false,
+   "round": 12,
+   "over": "player"
+  }
+ }
+}

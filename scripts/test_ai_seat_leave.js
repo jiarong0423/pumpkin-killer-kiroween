@@ -17,7 +17,7 @@ function check(name, fn) {
   }
 }
 
-class Hub {   // minimal in-memory pk_relay.py matching test_page_relay_split.js
+class Hub {   // minimal in-memory pk_relay.py matching test_page_relay_split.js (a subset: no rate, size, origin or aim checks, no knight_wall)
   constructor() {
     this.clients = []; this.log = []; this.nextSeq = 1; this.seed = 123456789;
     this.started = false; this.round = 1; this.phase = null; this.firstTeam = 'red';
