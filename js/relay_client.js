@@ -64,6 +64,7 @@
     if (!options) return message;
     if (options.name !== undefined) message.name = cleanName(options.name);
     if (options.lobby === true) message.lobby = true;   // ROOM-FLOW R12: a lobby room starts on the host's `begin`
+    if (options.agent === true) message.agent = true;
     if (options.claim !== undefined) {
       if (!(Number.isInteger(options.claim) && options.claim >= 1 && options.claim <= MAX_TEAM_SIZE)) throw new RangeError('claim must be an integer from 1 to ' + MAX_TEAM_SIZE);
       message.claim = options.claim;
@@ -108,6 +109,10 @@
     var copy = Object.assign({}, message);
     // The relay is permanently world-frame. Only action/judge payloads carry
     // coordinates or directions, so room bootstrap seat names stay untouched.
+    if (copy.type === 'knight_wall' && Array.isArray(copy.points)) {
+      copy.points = copy.points.map(function (pt) { return mapPoint(pt, perspective); });
+      return copy;
+    }
     if (copy.type && copy.type !== 'action' && copy.type !== 'judge') return copy;
     ['x', 'startX', 'targetX', 'resultX', 'claimedX', 'knockback'].forEach(function (key) {
       if (typeof copy[key] === 'number') copy[key] = perspective.x(copy[key]);
@@ -463,6 +468,7 @@
         if (options && options.units !== undefined) addRoomOptions(message, { units: options.units });
         if (options && options.name !== undefined) addRoomOptions(message, { name: options.name });
         if (options && options.claim !== undefined) addRoomOptions(message, { claim: options.claim });
+        if (options && options.agent === true) addRoomOptions(message, { agent: true });
         if (options && typeof options.invite === 'string') message.invite = options.invite;
         if (options && options.aiHostToken) message.ai_host_token = String(options.aiHostToken);   // ROOM-FLOW R9: the host's own AI filler proves itself with the host's seat token
         send(message);
@@ -480,6 +486,7 @@
       kick: function (seatId) { send({ type: 'kick', seat_id: seatId }); },
       resetLobby: function () { send({ type: 'reset_lobby' }); },
       endMatch: function () { send({ type: 'end_match' }); },
+      sendKnightWall: function (points) { send(mapRelayMessage({ type: 'knight_wall', points: points }, perspective, true)); },
       ping: function () { try { send({ type: 'ping' }); } catch (e) { /* not open */ } },
       leave: function () { try { if (isOpen(socket)) socket.send(JSON.stringify({ type: 'leave' })); } catch (e) { /* already gone */ } this.close(); },   // the seat is released at once (close alone keeps it for the grace period)
       sendAction: function (action) {

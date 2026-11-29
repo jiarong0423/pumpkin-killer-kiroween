@@ -270,7 +270,7 @@ class PageJudgeRoomTest(unittest.TestCase):
         for number, by_seat in self.host.relay.rooms[self.code].round_hashes.items():
             self.assertEqual(len(set(by_seat.values())), 1, "round %s hash differs: %s" % (number, by_seat))
 
-    def test_reaper_ultimate_is_refused_in_a_page_judged_room(self):
+    def test_reaper_ultimate_is_allowed_in_a_page_judged_room(self):
         self.start_pair(red=["reaper", "hunchback", "bride"])
         wait_for(lambda: self.session.phase == "human" or self.session.winner is not None, "wait human turn", 30)
         _, st = self.call("get_public_state")
@@ -278,8 +278,8 @@ class PageJudgeRoomTest(unittest.TestCase):
         error, payload = self.call("submit_action", {"unit": unit, "round": st["round"], "action": {"type": "ultimate", "angle": 54, "power": 64.0}})
         self.assertTrue(error, payload)
         text = json.dumps(payload)
-        self.assertIn("necromancer", text)
-        self.assertEqual(self.session.ultimates_used["red"], 0, "a refused ultimate must not count")
+        self.assertIn("ultimate_not_ready", text)   # G8: reaper ultimate is allowed in rooms and gated only by energy pips
+        self.assertEqual(self.session.ultimates_used["red"], 0, "an unready ultimate must not count")
 
 
 if __name__ == "__main__":

@@ -84,7 +84,7 @@ function installHybridSeat(config) {
       if (!manualShot && !passRequested && turnCapMs && realDateNow() - heldSince > turnCapMs) passRequested = true;   // the agent went silent: its unit passes, the room goes on
       if (!manualShot && !passRequested) { turnTimer = heldTimer; return; }   // the agent's own clock (the bridge) decides how long it may take; the page's 12 s must not run while it thinks
       if (fakeNow < fireAt) return;
-      if (manualShot) { var ms = manualShot; manualShot = null; fireAt = Infinity; if (ms.ult) ultArmed.player = true; executeThrow("player", ms.power, ms.angle); }
+      if (manualShot) { var ms = manualShot; manualShot = null; fireAt = Infinity; if (ms.ult) { if ((unitOf("left").profile || currentHero) === "knight") computerKnightWall("left"); else ultArmed.player = true; } executeThrow("player", ms.power, ms.angle); }
       else if (passRequested) { passRequested = false; fireAt = Infinity; turnTimer = 0.001; }
       return;
     }
@@ -175,6 +175,7 @@ function installHybridSeat(config) {
       var joinOpts = {};
       if (config.name) joinOpts.name = config.name;
       if (config.claim >= 1) joinOpts.claim = config.claim;
+      if (manual) joinOpts.agent = true;
       client.join(code, team, Object.keys(joinOpts).length ? joinOpts : undefined);
       joined = true;
       realSetTimeout(loop, 0);

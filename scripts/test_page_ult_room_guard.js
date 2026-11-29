@@ -23,28 +23,18 @@ function press(hero, inRoom, mutate) {
 let failed = 0;
 function check(name, fn) { try { fn(); console.log('ok   - ' + name); } catch (e) { failed++; console.error('FAIL - ' + name + '\n       ' + String(e && e.message ? e.message : e)); } }
 
-for (const hero of ['knight', 'reaper']) {
-  check(hero + ': refused in a room (nothing armed, nothing placed, hint shown)', () => {
-    const r = press(hero, true);
-    assert.strictEqual(r.armed, false, 'ultArmed must stay false');
-    assert.strictEqual(r.placing, false, 'knightPlacing must stay false');
-    assert.strictEqual(r.defend, false, 'defendMode must stay false');
-    assert.ok(r.texts.length >= 1, 'the hint was not shown: ' + JSON.stringify(r.texts));
-  });
-}
-for (const hero of ['skeleton', 'wizard', 'bat', 'bride', 'hunchback', 'hag']) {
+for (const hero of ['skeleton', 'wizard', 'bat', 'bride', 'hunchback', 'hag', 'reaper']) {
   check(hero + ': arms in a room', () => {
     const r = press(hero, true);
     assert.strictEqual(r.armed, true, 'the ultimate did not arm: ' + JSON.stringify(r));
   });
 }
-check('reaper outside a room arms (the refusal is room-only)', () => { assert.strictEqual(press('reaper', false).armed, true); });
-check('knight outside a room starts its placing (the refusal is room-only)', () => { const r = press('knight', false); assert.ok(r.placing || r.defend || r.armed, JSON.stringify(r)); });
-
-check('mutant: without the guard line the necromancer ultimate would arm in a room (the test must notice)', () => {
-  const r = press('reaper', true, [['if (relayLive() && (currentHero === "knight" || currentHero === "reaper")) { relayNote("relay.noItems"); return; }', '']]);
-  assert.strictEqual(r.armed, true, 'the mutant should arm; the refusal test above would then fail');
+check('knight: starts Shield Wall placing in a room', () => {
+  const r = press('knight', true);
+  assert.ok(r.placing || r.defend, 'knight ultimate did not start placing in a room: ' + JSON.stringify(r));
 });
+check('reaper outside a room arms', () => { assert.strictEqual(press('reaper', false).armed, true); });
+check('knight outside a room starts its placing', () => { const r = press('knight', false); assert.ok(r.placing || r.defend || r.armed, JSON.stringify(r)); });
 
 if (failed) { console.error('test_page_ult_room_guard: ' + failed + ' FAILED'); process.exit(1); }
 console.log('test_page_ult_room_guard: OK');

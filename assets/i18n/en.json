@@ -308,7 +308,7 @@
   "daily.code": "Daily {code}",
   "relay.waiting": "Waiting for the other player to press Start",
   "relay.waitTurn": "Waiting for the other side",
-  "relay.noItems": "Items, shield and the knight and necromancer ultimates are not in rooms yet",
+  "relay.noItems": "Items and the floating shield are not in rooms yet",
   "relay.outOfSync": "Out of sync with the other player",
   "relay.opponentLeft": "The other player left. You win.",
   "relay.endedByHost": "Host ended the match (no contest)",

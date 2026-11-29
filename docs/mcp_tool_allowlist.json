@@ -40,7 +40,7 @@
     {
       "name": "submit_action",
       "readOnly": false,
-      "descriptionSha256": "6d3b197c5947fb4da078f4a13c2809461cf40b3b7fad2aa2134ac70bedfcb8ce"
+      "descriptionSha256": "0cde7b0869d5462ea3ea09490ba5ad73ba72e9be7783064bfd5ab114a427e5db"
     },
     {
       "name": "end_turn",

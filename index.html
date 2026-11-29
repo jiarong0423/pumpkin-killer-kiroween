@@ -1223,6 +1223,13 @@
       } catch (e) { gameAudio = null; }
       return gameAudio;
     }
+    if (typeof document !== "undefined" && document.addEventListener) {   // G5: unlock audio on the very first tap anywhere (start screen or lobby URL) so title music plays before the match begins
+      const _unlockOnTap = () => {
+        ensureGameAudio();
+        if (gameAudio && audioCtx && audioCtx.state === "suspended") gameAudio.unlock().then(() => { if (!matchStarted) { musicMood = "title"; gameAudio.playMusic("title"); } });
+      };
+      document.addEventListener("pointerdown", _unlockOnTap, { capture: true, passive: true });
+    }
     const AMBIENT_FILES = {   // docs/sound_mapping.md: real recordings for the creature layer and the two beds; each is optional
       ghost: "sfx/ghost_real", crow: "ambient/crow", cat_meow: "ambient/cat_meow", dog_bark: "ambient/dog_bark", ghost_moan1: "ambient/ghost_moan1",
       ghost_moan3: "ambient/ghost_moan3", zombie_moan: "ambient/zombie_moan", witch_cackle: "ambient/witch_cackle", ghost_cackle: "ambient/ghost_cackle",
@@ -1749,7 +1756,7 @@
       return { blocked: null, x, y };
     }
     function fillerPlanThrow(start, tgtX, dirX, wave, oppSide) {   // 2026-11-29: pick an arc that clears the center fence and active enemy shield for all 8 heroes
-      const angles = [58, 64, 70, 76, 52, 46];
+      const angles = start.y >= GROUND_Y - 75 ? [64, 70, 76, 58, 52] : [58, 64, 70, 76, 52, 46];   // G1: knight's lower launch (u.y - 73) starts steeper to clear the fence cleanly
       let bestClear = null, bestAny = null;
       for (const ang of angles) {
         let lo = 18, hi = MAX_POWER;
@@ -1767,9 +1774,17 @@
         if (bestClear && bestClear.err < 12) break;
       }
       const chosen = bestClear || bestAny;
-      const lv = levelFor("right"), sp = TEAM_N >= 3 ? ({ easy: [35, 8], normal: [22, 0], hard: [14, 0] }[lv] || [22, 0]) : TEAM_N === 2 ? ({ easy: [28, 4], normal: [16, 0], hard: [10, 0] }[lv] || [16, 0]) : ({ easy: [22, 0], normal: [10, 0], hard: [7, 0] }[lv] || [10, 0]);
-      chosen.power = Math.max(18, Math.min(MAX_POWER, Math.round((chosen.power + (Math.random() * 2 - 1) * sp[0]) * 10) / 10));
-      if (sp[1] > 0) chosen.angle = Math.max(25, Math.min(80, Math.round(chosen.angle + (Math.random() * 2 - 1) * sp[1])));
+      const basePwr = chosen.power, baseAng = chosen.angle;
+      for (let attempt = 0; attempt < 3; attempt++) {   // G2: keep difficulty spread without slamming into the center fence or sailing off-screen
+        chosen.power = basePwr; chosen.angle = baseAng;
+        const lv = levelFor("right"), sp = TEAM_N >= 3 ? ({ easy: [35, 8], normal: [22, 0], hard: [14, 0] }[lv] || [22, 0]) : TEAM_N === 2 ? ({ easy: [28, 4], normal: [16, 0], hard: [10, 0] }[lv] || [16, 0]) : ({ easy: [22, 0], normal: [10, 0], hard: [7, 0] }[lv] || [10, 0]);
+        chosen.power = Math.max(18, Math.min(MAX_POWER, Math.round((chosen.power + (Math.random() * 2 - 1) * sp[0]) * 10) / 10));
+        if (sp[1] > 0) chosen.angle = Math.max(25, Math.min(80, Math.round(chosen.angle + (Math.random() * 2 - 1) * sp[1])));
+        const sim = aiPathBlocked(start.x, start.y, chosen.power, chosen.angle, dirX, wave, oppSide, true);
+        if (sim.blocked === "fence" && chosen.angle < 76) chosen.angle = Math.min(80, chosen.angle + 6);
+        const sim2 = sim.blocked === "fence" ? aiPathBlocked(start.x, start.y, chosen.power, chosen.angle, dirX, wave, oppSide, true) : sim;
+        if (sim2.blocked !== "fence" && sim2.x >= 90 && sim2.x <= CANVAS_W - 90) break;
+      }
       return chosen;
     }
     function maybeTriggerFillerTurn() {
@@ -2067,7 +2082,7 @@
         const fallbackName = slotNo ? (T("lobby.unnamed") + " #" + slotNo) : T("lobby.unnamed");
         main.textContent = c.ai ? T("lobby.ai") : (c.name || fallbackName) + (c.host && c.first ? " 👑" : "");
         const bits = [];
-        if (c.agent) bits.push(T("lobby.agentOf", { name: c.invitedByName || T("lobby.unnamed") }));
+        if (c.agent) bits.push(c.invitedByName ? T("lobby.agentOf", { name: c.invitedByName }) : T("lobby.roleAi"));
         else if (c.ai) bits.push(T("lobby.roleAi"));
         else bits.push(c.mine ? (c.first ? T("lobby.roleYou") : T("lobby.roleYou") + " #" + slotNo) : T("lobby.roleHuman"));
         const rawSeat = relaySeats.find(s => s.seat_id === c.seatId);
@@ -2513,7 +2528,7 @@
     // round when this page gets there. Actions and end_turn are queued and handled one at a time, in the relay's order, each only when this page has finished the turn before it and is waiting for exactly it.
     function relayOnMessage(m) {
       if (m.type === "end_turn") setTimeout(maybeTriggerFillerTurn, 120);   // LIVE-3V3-3: an agent ends its turn seconds after its throw landed; the relay's turn moves only now, so a computer seat that is due next starts here
-      if (relayQueueMode && (m.type === "action" || m.type === "end_turn")) {
+      if (relayQueueMode && (m.type === "action" || m.type === "end_turn" || m.type === "knight_wall")) {
         if (typeof m.seq === "number" && m.seq <= relayLastSeq) return;   // a replay after a reconnect
         relayInbox.push(m); relayDrain(); return;
       }
@@ -2524,7 +2539,7 @@
       if (m.seat_id === relaySeatId) return true;   // the echo of this page's own message
       const st = relaySnap(), mine = st.seat, opp = mine === "red" ? "white" : "red", mate = relayIsTeammate(m.seat_id), idle = !projectiles.length && !diceRoll && relayIncoming === 0 && !relayMateFlight && lateHits === 0;
       if (m.type === "action") return idle && (mate ? (relayMateOpen && m.round === roundNum && m.phase === mine) : (relayRemoteOpen && m.round === roundNum && m.phase === opp));
-      if (m.type === "judge") return idle;
+      if (m.type === "judge" || m.type === "knight_wall") return idle;
       if (m.type === "end_turn") {
         if (!idle) return false;
         if (mate) return !relayMateOpen || (m.round === roundNum && m.phase === mine);   // a teammate's throw that landed here already closed this page's turn: the end_turn after it only moves the cursor; without a throw (timeout) it closes the turn
@@ -2553,6 +2568,15 @@
           relayNote("relay.endedByHost");
           gameOver = "none"; turn = "over";
           updateDisconnectBanner();
+        }
+      }
+      else if (m.type === "knight_wall") {   // G8: sync Knight Shield Wall points across devices
+        if (m.seat_id !== relaySeatId && Array.isArray(m.points) && m.points.length) {
+          const pts = m.points.slice(0, 3).map(pt => ({ x: Number(pt.x), y: Number(pt.y) }));
+          if (relayIsTeammate(m.seat_id)) { knightPts = pts; knightRoundsLeft = SHIELD_WALL_EXPIRES_AFTER_ATTACKS; energy.player = 0; ultUsed.player++; }
+          else { aiKnightPts = pts; aiKnightRoundsLeft = SHIELD_WALL_EXPIRES_AFTER_ATTACKS; energy.ai = 0; ultUsed.ai++; }
+          snd("ult_knight");
+          floatTexts.push({ x: CANVAS_W / 2, y: 260, text: T("ult.knight"), color: "#4deeea", alpha: 1.0 });
         }
       }
       else if (m.type === "end_turn") {
@@ -3130,7 +3154,7 @@
       while (xs.length < 3) xs.push(lo + Math.random() * (hi - lo));
       const pts = xs.slice(0, 3).map(x => { const cx = shieldClampX(x); return { x: cx, y: shieldArcY(cx) }; });
       energy[own] = 0; ultUsed[own]++; snd("ult_knight");
-      if (side === "left") { knightPts = pts; knightRoundsLeft = SHIELD_WALL_EXPIRES_AFTER_ATTACKS; } else { aiKnightPts = pts; aiKnightRoundsLeft = SHIELD_WALL_EXPIRES_AFTER_ATTACKS; }
+      if (side === "left") { knightPts = pts; knightRoundsLeft = SHIELD_WALL_EXPIRES_AFTER_ATTACKS; if (relayLive() && relayClient && typeof relayClient.sendKnightWall === "function") relayClient.sendKnightWall(knightPts); } else { aiKnightPts = pts; aiKnightRoundsLeft = SHIELD_WALL_EXPIRES_AFTER_ATTACKS; }
       floatTexts.push({ x: side === "left" ? player.x : ai.x, y: (side === "left" ? player.y : ai.y) - 280, text: T("ult.knight"), color: "#4deeea", alpha: 1.0 });
       return true;
     }
@@ -3154,6 +3178,7 @@
       if (!knightMarks.length) return;
       knightPts = knightMarks.map(m => ({ x: m.x, y: m.y })); knightRoundsLeft = SHIELD_WALL_EXPIRES_AFTER_ATTACKS; knightMarks = [];
       energy.player = 0; ultUsed.player++; snd("ult_knight");   // the shield wall is set: its cast sound
+      if (relayLive() && relayClient && typeof relayClient.sendKnightWall === "function") relayClient.sendKnightWall(knightPts);
       floatTexts.push({ x: CANVAS_W / 2, y: 260, text: T("knightUlt.locked"), color: "#ffd32a", alpha: 1.0 });
     }
     function knightEndPlacing() { knightFinish(); }
@@ -3164,7 +3189,6 @@
     }
     function toggleUltimate() {
       if (turn !== "player" || gameOver || !matchStarted) return;
-      if (relayLive() && (currentHero === "knight" || currentHero === "reaper")) { relayNote("relay.noItems"); return; }   // their ultimates use hidden placing or the clock: not in rooms yet
       if (currentHero === "knight") {   // the knight's ultimate is placed in defend mode, it is not "armed" for the next throw
         if (knightPlacing) { knightPlacing = false; defendMode = false; knightMarks = []; floatTexts.push({ x: player.x, y: player.y - 250, text: T("ult.cancel"), color: "#a29bfe", alpha: 1.0 }); return; }
         if (ultUsed.player >= 2) { floatTexts.push({ x: player.x, y: player.y - 250, text: T("ult.spent"), color: "#ff7675", alpha: 1.0 }); return; }
@@ -3589,7 +3613,7 @@
       return foes.reduce((a, b) => Math.abs(a.x - p.x) <= Math.abs(b.x - p.x) ? a : b);
     }
     function reportText(p, hitType, target, damage) {
-      const report = HitReport.classify(p.x, target.x, hitType, p.weapon);
+      const report = HitReport.classify(p.x, target.x, hitType, p.weapon, p.flightDir || (p.team === "player" ? 1 : -1));
       const params = Object.assign({}, report.params);
       if (report.kind === "hit") {
         params.dmg = formatCombatNumber(damage);
@@ -3959,7 +3983,7 @@
       const localSide = isPlayer ? "left" : "right";
       if (relayClient && relayRoomCode && seats[localSide] === "human" && !remoteApplying) {
         const claimed = relayLive() ? relayFlightLanding(startX, launchY, power, launchAngleDeg, dirX, profile.weapon === "proj_soundwave") : null;   // the cheap cross-check of protocol section 5
-        const ultKind = relayLive() && ultArmed[shooter] && energy[shooter] >= 3 && ultUsed[shooter] < 2 && profile.weapon !== "proj_flame";
+        const ultKind = relayLive() && ultArmed[shooter] && energy[shooter] >= 3 && ultUsed[shooter] < 2;
         relayLanded = {}; broadcastLocalAction(Object.assign({ unit: u.id, kind: ultKind ? "ultimate" : "throw", angle: launchAngleDeg, power, start: { x: startX, y: launchY }, dirX }, claimed ? { claimed_landing: { x: Math.round(claimed.x), y: Math.round(claimed.y) } } : {}));
       }
       const isHeavyShot = selectedSkill === "heavy";
@@ -4065,7 +4089,7 @@
         }
         // NECROMANCER ultimate (owner 2026-11-15): the finger points forward and three ghost flames fly out one after another; they hit for 1.1, 1.3 and 1.5 x the normal damage (each a normal hit, no crit bonus);
         // any flame that hits leaves the target in hallucination (it loses its next turn); the three fires circling the caster are used up.
-        if (pj.weapon === "proj_flame" && !relayLive() && !pj.isHeavy && energy[who] >= 3 && ultUsed[who] < 2 && (ultArmed[who] || (who === "ai" && aiUltimateCandidate)) && typeof UltimateFx !== "undefined") {
+        if (pj.weapon === "proj_flame" && !pj.isHeavy && energy[who] >= 3 && ultUsed[who] < 2 && (ultArmed[who] || (who === "ai" && aiUltimateCandidate)) && typeof UltimateFx !== "undefined") {
           energy[who] = 0; ultUsed[who]++; ultArmed[who] = false;
           const volley = UltimateFx.necroVolleyDamage(pj.dmg);
           pj.dmg = volley[0]; pj.ultThrow = true; pj.hallu = true; pj.noCrit = true; pj.delay = 0; pj.ultReaperGroup = { hits: 0 };
@@ -4074,8 +4098,8 @@
           UltimateFx.timeline("reaper_flame_trio", { startX: startX, startY: startY, landingX: startX, landingY: startY, flightTime: 0.05, dirX: dirX, normalDamage: volley[0] })
             .filter(e => e.phase === "finger_point").forEach(e => fxEmit(e.preset, e.x, e.y, { dirX: dirX, scale: 1 }));
           // owner 2026-11-15: "the three behind fly forward": each flame leaves from the place where one of the three fires circles behind her back (same clock-face orbit as drawBackFires, full speed), one after another
-          const nowS = performance.now() / 1000, orbitCy = u.y - 125;
-          const orbitAt = k => { const a = -Math.PI / 2 + nowS * 1.7 + k * (Math.PI * 2 / 3); return { x: u.x + Math.cos(a) * 96, y: orbitCy + Math.sin(a) * 96 }; };
+          const nowS = relayLive() ? (throwSeq * 0.7) : (performance.now() / 1000), orbitCy = u.y - 125;
+          const orbitAt = k => { const a = -Math.PI / 2 + nowS * 1.7 + k * (Math.PI * 2 / 3); return { x: u.x + dirX * Math.cos(a) * 96, y: orbitCy + Math.sin(a) * 96 }; };
           const o0 = orbitAt(0); pj.x = o0.x; pj.y = o0.y; pj.startX = o0.x; pj.recordedPath = [{ x: o0.x, y: o0.y }];
           [1, 2].forEach(k => { const ok = orbitAt(k); projectiles.push(Object.assign({}, pj, { dmg: volley[k], delay: 0.15 * k, x: ok.x, y: ok.y, startX: ok.x, trail: [], recordedPath: [{ x: ok.x, y: ok.y }], extra: true })); });
           fireGone[who] = true;   // the three orbiting fires ARE the three flames now: they wait where they were (drawn as flames) and leave in turn

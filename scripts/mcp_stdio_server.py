@@ -725,6 +725,7 @@ class Session:
         units = {}
         for uid, unit in state["units"].items():
             entry = dict(unit)
+            entry["mine"] = uid in owned_units
             if uid not in owned_units:
                 entry.pop("acted", None)
                 entry.pop("moved", None)
@@ -1102,7 +1103,7 @@ TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "submit_action",
-        "description": "In a live room only a throw, or an ultimate when your side has three direct-hit pips (not knight or reaper), works; send exactly {\"unit\": \"<active_unit>\", \"action\": {\"type\": \"throw\", \"angle\": 50, \"power\": 75}}, then call end_turn with the end_turn_args of the reply. Offline, per unit per turn: one optional move, then one attack. Attack = throw {angle 25-80, power 0-115}, "
+        "description": "In a live room a throw, or an ultimate when your side has three direct-hit pips, works for all eight heroes; send exactly {\"unit\": \"<active_unit>\", \"action\": {\"type\": \"throw\", \"angle\": 50, \"power\": 75}}, then call end_turn with the end_turn_args of the reply. Offline, per unit per turn: one optional move, then one attack. Attack = throw {angle 25-80, power 0-115}, "
                        "ultimate {angle, power} when the side has three direct-hit pips (knight: {points:[three x/y points]}, no turn cost), "
                        "or defend {path1, path2} (knight only; two different throw_ids from "
                        "remembered_enemy_paths). Skill {skill: heal|double|heavy}: each side has one of each; heal restores "
@@ -2584,10 +2585,8 @@ class McpServer:
         if active_unit is not None and unit_id != active_unit:
             raise ToolError("unit %s is frozen; active unit is %s" % (unit_id, active_unit))
         atype = _enum(action.get("type"), "action.type", ("throw", "move", "defend", "skill", "ultimate"))
-        if atype not in ("throw", "ultimate") or (atype == "ultimate" and unit["hero"] in ("knight", "reaper")):
-            # the page refuses these two ultimates in a room as well (index.html toggleUltimate): the knight places hidden points, the reaper's flames start on an orbit read from the clock,
-            # so two pages simulate different volleys (gap N10, redteam/evidence/n10_diagnosis_20261123.md)
-            raise ToolError("a room judged by the page carries plain throws and thrown ultimates only for now (the knight's and the necromancer's ultimates are not in rooms yet). Send " + THROW_EXAMPLE)
+        if atype not in ("throw", "ultimate"):
+            raise ToolError("a room judged by the page carries plain throws and ultimates for all eight heroes. Send " + THROW_EXAMPLE)
         _reject_unknown(action, ("type", "angle", "power"), "action")
         angle = _number(action.get("angle"), "angle", ANGLE_MIN, ANGLE_MAX)
         power = _number(action.get("power"), "power", POWER_MIN, POWER_MAX)

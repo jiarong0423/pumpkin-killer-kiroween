@@ -34,8 +34,8 @@ class CatalogTest(unittest.TestCase):
     def test_catalog_has_all_eight_heroes_and_the_room_rule(self):
         table, _ = mc.build()
         self.assertEqual(len(table["heroes"]), 8)
-        self.assertEqual(table["page_room_refused"], ["knight", "reaper"])
-        self.assertEqual(table["bridge_room_refused"], ["knight", "reaper"])
+        self.assertEqual(table["page_room_refused"], [])
+        self.assertEqual(table["bridge_room_refused"], [])
 
     def test_m1_spec_page_damage_mismatch_is_caught(self):
         mc.read = with_edit("index.html", "        dmg: 29,\n        tipColor: \"#00cec9\"", "        dmg: 30,\n        tipColor: \"#00cec9\"")
@@ -46,13 +46,17 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue(any(e.startswith("M2s hunchback") for e in self.errors()), self.errors())
 
     def test_m6_page_and_bridge_disagree_is_caught(self):
-        mc.read = with_edit("scripts/mcp_stdio_server.py", 'unit["hero"] in ("knight", "reaper")', 'unit["hero"] in ("knight",)')
+        mc.read = with_edit("scripts/mcp_stdio_server.py", 'if atype not in ("throw", "ultimate"):', 'if atype not in ("throw", "ultimate") or (atype == "ultimate" and unit["hero"] in ("knight",)):')
         self.assertTrue(any(e.startswith("M6 the page UI refuses") for e in self.errors()), self.errors())
 
     def test_m6_doc_without_the_refusal_is_caught(self):
         def patched(name):
             text = REAL_READ(name)
-            if name == "docs/mcp_agent_protocol.md":
+            if name == "index.html":
+                text = text.replace('function toggleUltimate() {\n', 'function toggleUltimate() {\n      if (relayLive() && (currentHero === "knight")) { relayNote("relay.noItems"); return; }\n', 1)
+            elif name == "scripts/mcp_stdio_server.py":
+                text = text.replace('if atype not in ("throw", "ultimate"):', 'if atype not in ("throw", "ultimate") or (atype == "ultimate" and unit["hero"] in ("knight",)):', 1)
+            elif name == "docs/mcp_agent_protocol.md":
                 text = "\n".join(line for line in text.splitlines() if "ultimate" not in line.lower())
             return text
         mc.read = patched

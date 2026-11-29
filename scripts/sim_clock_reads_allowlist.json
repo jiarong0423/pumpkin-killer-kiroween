@@ -130,11 +130,11 @@
   {
    "file": "index.html",
    "before": "// owner 2026-11-15: \"the three behind fly forward\": each fl",
-   "needle": "const nowS = performance.now() / 1000, orbitCy = u.y - 125;",
+   "needle": "const nowS = relayLive() ? (throwSeq * 0.7) : (performance.now() / 1000), orbitCy = u.y - 125;",
    "count": 1,
-   "class": "known_issue_sim_clock",
-   "status": "known_issue",
-   "why": "N10: the necromancer ultimate flame start points read the clock (orbitAt); the bridge refuses this ultimate in rooms and the page UI blocks it, making it room-safe is the owner's decision"
+   "class": "seeded_in_rooms",
+   "status": "reviewed",
+   "why": "G8: in relay rooms the necromancer ultimate flame orbit uses deterministic throwSeq * 0.7; local play keeps performance.now() / 1000"
   },
   {
    "file": "index.html",

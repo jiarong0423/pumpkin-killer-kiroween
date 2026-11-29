@@ -308,7 +308,7 @@
   "daily.code": "每日 {code}",
   "relay.waiting": "等待對方按開始",
   "relay.waitTurn": "等待對方出手",
-  "relay.noItems": "房間對戰暫時沒有道具與防禦，部分大招也還沒開放",
+  "relay.noItems": "房間對戰暫時沒有道具與浮空盾",
   "relay.outOfSync": "和對方的畫面不同步",
   "relay.opponentLeft": "對方已離開，你獲勝",
   "relay.endedByHost": "房主已強制結束對戰（無勝負）",

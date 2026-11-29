@@ -170,6 +170,64 @@ class TestLlmMcpPlayer(unittest.TestCase):
             self.assertTrue(any(m.get("type") == "match_ended" and m.get("reason") == "ended_by_host" for m in sent_host))
             self.assertTrue(any(m.get("type") == "match_ended" and m.get("reason") == "ended_by_host" for m in sent_guest))
 
+            # G8: knight_wall broadcasts points to both on active turn
+            room.phase = "red"
+            await server._dispatch(ws_h, room, host, {"type": "knight_wall", "points": [{"x": 520, "y": 480}, {"x": 600, "y": 440}]}, [])
+            self.assertTrue(any(m.get("type") == "knight_wall" and len(m.get("points", [])) == 2 for m in sent_guest))
+
+        asyncio.run(run())
+
+    def test_g6_room_code_agent_full_team_single_and_allow_mcp_off(self) -> None:
+        import asyncio
+        import pk_relay
+
+        async def run():
+            server = pk_relay.RelayServer()
+
+            class FakeWS:
+                def __init__(self):
+                    self.sent = []
+                    self.closed = False
+                    self.remote_address = ("127.0.0.1", 23456)
+
+                async def send(self, raw):
+                    import json
+                    self.sent.append(json.loads(raw))
+
+                async def close(self, *args, **kwargs):
+                    self.closed = True
+
+            # Case 1: room-code agent claiming full 3v3 team (3 units) succeeds
+            room1 = pk_relay.Room(code="G6FULL", team_size=3)
+            room1.lobby = True
+            ws_h1, ws_a1 = FakeWS(), FakeWS()
+            host1 = {"seat_id": "red-1", "seat_token": "th1", "team": "red", "ready": False, "units": [], "claim": 1, "connected": True}
+            room1.host_seat_id = "red-1"
+            room1.sessions = {"th1": host1}
+            room1.clients = {ws_h1: host1}
+            server.rooms["G6FULL"] = room1
+            entry_full = await server._join(room1, ws_a1, {"type": "join", "code": "G6FULL", "seat": "white", "name": "FullBot", "claim": 3, "agent": True})
+            self.assertIsNotNone(entry_full)
+            self.assertTrue(entry_full["agent"])
+            server._check_team_units(room1, entry_full, ["wizard", "reaper", "bat"])
+
+            # Case 2: room-code agent claiming 1 slot + turning off allow_mcp evicts it
+            room2 = pk_relay.Room(code="G6ONE1", team_size=3)
+            room2.lobby = True
+            ws_h2, ws_a2 = FakeWS(), FakeWS()
+            host2 = {"seat_id": "red-1", "seat_token": "th2", "team": "red", "ready": False, "units": [], "claim": 1, "connected": True}
+            room2.host_seat_id = "red-1"
+            room2.sessions = {"th2": host2}
+            room2.clients = {ws_h2: host2}
+            server.rooms["G6ONE1"] = room2
+            entry_one = await server._join(room2, ws_a2, {"type": "join", "code": "G6ONE1", "seat": "white", "name": "OneBot", "claim": 1, "agent": True})
+            self.assertIsNotNone(entry_one)
+            self.assertTrue(entry_one["agent"])
+            self.assertEqual(entry_one["claim"], 1)
+            await server._dispatch(ws_h2, room2, host2, {"type": "room_options", "allow_mcp": False}, [])
+            self.assertNotIn(entry_one["seat_token"], room2.sessions)
+            self.assertTrue(any(m.get("type") == "kicked" and m.get("reason") == "agents_off" for m in ws_a2.sent))
+
         asyncio.run(run())
 
 

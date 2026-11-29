@@ -25,7 +25,7 @@ def make(n):
             self.bridge.start(); base.wait_for(lambda: self.bridge.started, "the bridge's page did not see the room start"); time.sleep(0.5)
         test_3v3_ultimate_over_page_judge_relay = None
         test_hag_ultimate_over_page_judge_relay = None      # 3v3 only (the hag needs a pierce target set); added 2026-11-23, Z4 check
-        test_reaper_ultimate_is_refused_in_a_page_judged_room = None   # builds its own 3v3 team; the refusal is size-independent and tested at 3v3
+        test_reaper_ultimate_is_allowed_in_a_page_judged_room = None   # builds its own 3v3 team; tested at 3v3
     Sized.__name__ = "PageJudgeRoom%dv%d" % (n, n)
     return Sized
 PageJudgeRoom1v1 = make(1); PageJudgeRoom2v2 = make(2)

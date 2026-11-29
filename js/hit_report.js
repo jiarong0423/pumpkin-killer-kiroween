@@ -19,7 +19,7 @@
     return 'out';
   }
 
-  function classify(landingX, targetX, hitType, weapon) {
+  function classify(landingX, targetX, hitType, weapon, dirX) {
     var landing = finite(landingX, 0);
     var target = finite(targetX, landing);
     var distance = Math.abs(landing - target);
@@ -30,7 +30,8 @@
     if (hitType === 'hero') return { kind: 'hit', key: 'hitReport.hit', params: {}, distance: distance, steps: 0 };
     if (hitType === 'wall' || hitType === 'central_wall') return { kind: 'blocked', key: 'hitReport.fence', params: {}, distance: distance, steps: 0 };
     if (hitType === 'shield_blocked' || hitType === 'ultblock' || hitType === 'ultimate_blocked') return { kind: 'blocked', key: 'hitReport.shield', params: {}, distance: distance, steps: 0 };
-    return { kind: 'miss', key: landing < target ? 'hitReport.short' : 'hitReport.long', params: { steps: Math.round(distance / DICE_STEP_PX) }, distance: distance, steps: Math.round(distance / DICE_STEP_PX) };
+    var isShort = (typeof dirX === 'number' && dirX < 0) ? (landing > target) : (landing < target);
+    return { kind: 'miss', key: isShort ? 'hitReport.short' : 'hitReport.long', params: { steps: Math.round(distance / DICE_STEP_PX) }, distance: distance, steps: Math.round(distance / DICE_STEP_PX) };
   }
 
   return { DICE_STEP_PX: DICE_STEP_PX, WAVE_BANDS: WAVE_BANDS, waveBand: waveBand, classify: classify };

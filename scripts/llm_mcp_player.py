@@ -53,7 +53,7 @@ Your ONLY job on your turn is to choose ONE throw and reply with a single JSON o
 
 Arena & Physics Rules:
 - Stage X ranges from 0 (left) to 1920 (right). Red team stands on the left (smaller X, shoots right: dir_x = +1). White team stands on the right (larger X, shoots left: dir_x = -1).
-- A central fence sits around x = 841..1079 when wall_hp > 0. Use a higher arc (62-74 deg) to clear an intact fence, or 48-62 deg when clear.
+- A central fence sits around x = 841..1079 when wall_hp > 0. Use a higher arc (62-74 deg) to clear an intact fence (especially for knight, whose shield launches lower at y-73), or 48-62 deg when clear.
 - angle: launch angle in degrees, range 25..80 (higher = steeper arc).
 - power: throw strength, range 30..115 (higher = farther).
 - wind: positive wind blows RIGHT (+x); negative wind blows LEFT (-x). Tailwind needs LESS power; headwind needs MORE power.

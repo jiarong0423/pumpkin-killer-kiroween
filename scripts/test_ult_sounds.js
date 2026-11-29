@@ -38,6 +38,6 @@ r = fire('hag', 68, 40); assert.strictEqual(count(r.log, 'ult_hag_hit'), 1, 'hag
 r = fire('hag', 40, 40); assert.strictEqual(count(r.log, 'ult_hag_hit'), 0, 'no hag ult hit on a miss: ' + r.log.join(','));
 console.log('ok   - the "_hit" parts play only when the move lands (all 7 thrown ultimates)');
 const src = require('fs').readFileSync(__dirname + '/../index.html', 'utf8');
-assert.strictEqual((src.match(/snd\("ult_knight"\)/g) || []).length, 2, 'the knight wall sound at both lock points (player and computer)');
+assert.strictEqual((src.match(/snd\("ult_knight"\)/g) || []).length, 3, 'the knight wall sound at all lock points (player, computer, and remote relay)');
 console.log('ok   - the knight wall sound is set at both lock points');
 console.log('test_ult_sounds: 3 ok, 0 failed');

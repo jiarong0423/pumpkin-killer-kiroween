@@ -8,6 +8,7 @@ import hmac
 import asyncio
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -675,8 +676,8 @@ class RelayServer:
     @staticmethod
     def _check_team_units(room: Room, entry: Dict[str, Any], units: list) -> None:
         """Team matches only: a seat may not list more units than the team has room for, nor repeat a hero already named on its team in a lobby room."""
-        if entry.get("agent") and len(units) > 1:
-            raise ValueError("too_many_units")   # red team A6: an invited agent plays the one place of its ticket
+        if entry.get("agent") and entry.get("invited_by") and len(units) > 1:
+            raise ValueError("too_many_units")   # red team A6: an invited agent plays the one place of its ticket (room-code agents may claim a full team)
         if not room.team_match:
             return
         others = sum(max(seat.get("claim", 0), len(seat["units"])) for seat in room.team_seats(entry["team"]) if seat is not entry) + room.invited_places(entry["team"])
@@ -896,6 +897,24 @@ class RelayServer:
                 await self._error(websocket, "invalid_state", "the match has not started")
                 return room, entry
             await self._broadcast(room, {"type": "match_ended", "reason": "ended_by_host", "by": entry["seat_id"]})
+            return room, entry
+        if message_type == "knight_wall":
+            if not room.started or entry["team"] not in ("red", "white") or entry["team"] != room.phase:
+                await self._error(websocket, "not_your_turn", "knight_wall requires your active turn")
+                return room, entry
+            raw_pts = message.get("points")
+            if not isinstance(raw_pts, list) or not (1 <= len(raw_pts) <= 3):
+                await self._error(websocket, "invalid_options", "knight_wall expects 1 to 3 points")
+                return room, entry
+            clean_pts = []
+            for pt in raw_pts:
+                if (not isinstance(pt, dict) or isinstance(pt.get("x"), bool) or isinstance(pt.get("y"), bool)
+                        or not isinstance(pt.get("x"), (int, float)) or not isinstance(pt.get("y"), (int, float))
+                        or not math.isfinite(pt["x"]) or not math.isfinite(pt["y"])):
+                    await self._error(websocket, "invalid_options", "knight_wall points require numeric x and y")
+                    return room, entry
+                clean_pts.append({"x": round(float(pt["x"]), 1), "y": round(float(pt["y"]), 1)})
+            await self._broadcast(room, {"type": "knight_wall", "seat_id": entry["seat_id"], "team": entry["team"], "points": clean_pts})
             return room, entry
         if message_type == "room_options":
             # ROOM-FLOW R4: lobby options; only the host, only before the match starts.
@@ -1162,8 +1181,8 @@ class RelayServer:
                 units = [hero for i, hero in enumerate(units) if hero not in taken and hero not in units[:i]]
         room.join_seq += 1
         entry = {"seat_id": self._allocate_seat(room, team), "team": team, "units": units, "claim": claim, "joined": room.join_seq,
-                 "ready": False, "client_version": message.get("client_version", ""), "ai": is_ai, "name": clean_name(message.get("name")),
-                 "seat_token": secrets.token_urlsafe(24), "connected": True}
+                 "ready": False, "client_version": message.get("client_version", ""), "ai": is_ai, "agent": bool(message.get("agent") is True),
+                 "name": clean_name(message.get("name")), "seat_token": secrets.token_urlsafe(24), "connected": True}
         if ticket is not None:
             room.invites.pop(ticket_id, None)
             inviter = next((seat for seat in room.sessions.values() if seat["seat_id"] == ticket["by"]), None)
