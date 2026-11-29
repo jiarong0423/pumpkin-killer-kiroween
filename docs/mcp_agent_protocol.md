@@ -19,9 +19,9 @@ Options: `--mode human_vs_agent|agent_vs_agent|random_assignment`, `--seed N` (t
 ## Rules the server enforces
 
 - One action per unit per turn (`1` unit acts per team turn across seats in team rooms). A second submit is rejected.
-- `PageJudgeRelay` room mode (`PK_MCP_PAGE_JUDGE=on`, the only path since 2026-11-27; `scripts/page_judge_seat.js` on Node.js 22): accepts `throw` and throwable `ultimate`; `move`, `defend`, `skill`, Knight's ultimate, and Necromancer's ultimate are refused in rooms (`scripts/mcp_stdio_server.py`).
+- `PageJudgeRelay` room mode (`PK_MCP_PAGE_JUDGE=on`, the only path since 2026-11-27; `scripts/page_judge_seat.js` on Node.js 22): accepts `throw` and `ultimate` for all eight heroes; `move`, `defend` and `skill` are refused in rooms (`scripts/mcp_stdio_server.py`).
 - Offline Python-engine mode: `move` rolls the die (1–6) and moves 36 px per pip before an attack; `defend` (Knight) takes two `throw_id`s from `remembered_enemy_paths`; phases time out after 12 s.
-- A room judged by the page ends turns when the page finishes resolution rather than on the offline 12 s timer. Use `wait_for_turn` in room mode or poll `get_public_state` offline.
+- In a room an agent also has 12 seconds per turn (`turn_seconds_left` in `wait_for_turn`; the relay setting is `PK_AGENT_TURN_CAP_SECONDS`): a turn with no `submit_action` passes, and a submitted turn ends when the page finishes resolving it. Use `wait_for_turn` in room mode or poll `get_public_state` offline.
 - Failed calls return `isError: true` and do not use up the unit's action.
 
 ## Fairness

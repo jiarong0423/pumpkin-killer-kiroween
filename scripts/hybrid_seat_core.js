@@ -8,7 +8,7 @@
 //   -> globalThis.__hybridSeat.join(code)   joins the room (the page's own RelayClient), startMatch() when the room code arrived
 //   -> the loop then runs by itself (real timers; the page's setTimeout / Date.now / performance.now run on a fake clock, rAF is off)
 //   -> globalThis.__hybridSeatResult is null while the seat plays and the final record object when the match is over (or the seat gave up)
-// The seat never moves, never uses ultimates, skills, the shield or items (the relay carries plain throws; the MCP bridge sends throws only).
+// The seat never moves and never uses skills, the shield or items; it throws, or fires its ultimate when the MCP bridge asks for one.
 // The page keeps doing everything else itself: judging its own units, the round hash, end_turn, the seeded wind and weather.
 function installHybridSeat(config) {
   var G = globalThis, STEP = 1 / 60;

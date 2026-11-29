@@ -241,8 +241,8 @@ Rule that kept this honest: **a Kiro result is a report, not verification.** The
 
 | Item | Result | How to re-run |
 |---|---|---|
-| Whole suite + sockets | **206 `test_*` scripts (`108 JS + 1 MJS + 97 Python`) + `sim_team_headless.py`**: `run_full_suite.sh` passes (`193 PASS, 0 FAIL, 13 SKIP`); all **13/13** local-socket scripts pass outside sandbox; **14/14** `PageJudgeRelay` unit tests OK | `zsh scripts/run_full_suite.sh`, `python3 -B -m unittest scripts/test_mcp_invite_page.py scripts/test_page_judge_relay.py` |
-| Mixed 3v3 E2E (2 matches) | 2 headless browsers + 2 HTTP `/mcp` `PageJudgeRelay` agents + AI fill across lobby rematch: `0 out_of_sync` | `PK_PAGE_JUDGE=on zsh redteam/live_mix_20261126/run_local.sh` |
+| Whole suite + sockets (2026-11-29) | **219 `test_*` scripts (`112 JS + 1 MJS + 106 Python`) + `sim_team_headless.py`**: `run_full_suite.sh` passes (`205 PASS, 0 FAIL, 14 SKIP`); the 17 local-socket scripts and `test_llm_mcp_player.py` pass outside the sandbox (18/18); the three unit-test files below run 17 tests OK | `zsh scripts/run_full_suite.sh`, `python3 -B -m unittest scripts/test_mcp_invite_page.py scripts/test_page_judge_relay.py scripts/test_llm_mcp_player.py` |
+| Mixed 3v3 E2E (2 matches, 2026-11-26 build) | 2 headless browsers + 2 HTTP `/mcp` `PageJudgeRelay` agents + AI fill across lobby rematch: `0 out_of_sync` | `PK_PAGE_JUDGE=on zsh redteam/live_mix_20261126/run_local.sh` |
 | Room late join | relay 4 tests, page 17 checks, real Chrome 1 test; each failed before the fix | `python3 -B scripts/test_relay_late_join.py`, `node scripts/test_room_status.js`, `node scripts/test_late_join_page.js` |
 | Phone landscape invite panel | 10 viewport sizes pass hit-testing | `node scripts/test_invite_panel_fit.js` |
 | MCP risk A and B | 10 tests | `python3 -B scripts/test_mcp_risk_ab.py` |
