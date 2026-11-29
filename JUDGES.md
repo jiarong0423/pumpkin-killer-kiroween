@@ -11,7 +11,7 @@ Every claim here has a path and a command; run commands from the repository root
 | Hooks | 7 hooks, all `PostFileSave`: constants sync, engine tests on save, orientation freeze on picture save, preload block check, ledger on result save... The hook log shows 176 save-triggered runs of the preload check | `.kiro/hooks/`, `docs/kiro_evidence/raw/hook_runs.log.txt` | `grep -c "hook fired: index.html saved" docs/kiro_evidence/raw/hook_runs.log.txt` |
 | Custom agents | 8 agents (builder, tester, researcher, rules-reviewer, asset-inventory, daily-logger, committer, pk-player). Only some have recorded runs; the document says which | `.kiro/agents/` | `ls .kiro/agents` |
 | MCP and power | Standard MCP server (stdio and Streamable HTTP `/mcp`) with **7 game tools + 4 room tools = 11 tools total** (`join_room`, `lock_hero`, `leave_room`, `wait_for_turn`), `PageJudgeRelay` (`scripts/page_judge_seat.js` running `index.html` inside Node.js 22 for fair room judging) + Python engine (`claim` seats in 1v1–3v3 rooms, public view only), and a Kiro Power | `scripts/mcp_stdio_server.py`, `scripts/page_judge_seat.js`, `.kiro/settings/mcp.json`, `.kiro/powers/pumpkin-killer-seat/` | `python3 -B scripts/test_mcp_stdio.py` and `python3 -B scripts/test_mcp_invite_page.py` |
-| Property-based tests | Seeded properties: damage never negative, deterministic outputs, round hashes, weather bounds, flight terminates, every balance pairing finishes without a dominant hero; golden vectors shared by JS and Python | `scripts/test_properties.js`, `shared/determinism_golden.json` | `node scripts/test_properties.js` |
+| Property-based tests | 6 seeded properties (non-negative damage, determinism, round hashes, weather bounds, flight termination, hero balance bands) + golden vectors shared by JS and Python; Task 179 caught 4 real edge-case bugs unit tests missed (timeline ordering, rounded-hash assumption, fence flight comparison, Ghost Bride balance band; `docs/kiro_179_result.md`), all fixed in Task 181 (`docs/kiro_181_result.md`) | `scripts/test_properties.js`, `shared/determinism_golden.json` | `node scripts/test_properties.js` |
 | Surfaces | Kiro CLI (task briefs through `kiro-cli chat`, later through the Agent Client Protocol with `scripts/kiro_acp_route.py`), the Kiro desktop app once (a hook run), Kiro Crew 0.12.2 (a read-only documentation audit). No record of Kiro Web | `scripts/kiro_route.py`, `scripts/kiro_acp_route.py`, `docs/crew_audit_usage_doc_result.md` | `ls docs/kiro_task_*.md \| wc -l` and `ls docs/kiro_*_result*.md \| wc -l` |
 
 ## How Kiro's output was checked
@@ -26,7 +26,7 @@ Every Kiro result is a report, not proof. A human-supervised main line re-ran re
 | Page flights equal the engine's flights, both directions, with wind and weather | 67,456 shots per direction, 0 mismatches | `docs/rear_rear_weather_wind_20261119.json` |
 | Team rules at 1, 2 and 3 units per side | 6,667 matches per size, 20 rule checks, 0 failures. A first run of the same simulation showed 4 failures in one check; all four were a rounding difference at the third decimal in the test's own reference (it summed differently from the engine and the page), and the four seeds pass after the reference was changed to sum the same way | `redteam/evidence/sim_team_full_run2_20261122_summary.txt` |
 | Computer opponent levels, hits per throw | easy 0.141, normal 0.332, hard 0.462 | `node scripts/test_page_ai_hit_rates.js` |
-| Everything | `zsh scripts/run_full_suite.sh` gives `205 PASS, 0 FAIL`; 17 local-socket tests + `test_llm_mcp_player.py` pass when run one by one (18/18); all 8 hero ultimates work in rooms; 12-second agent turn cap + host-only `end_match` (no contest); container recipe `deploy/Dockerfile.coolify` (`nginx` + `nodejs` + Python) | `zsh scripts/run_full_suite.sh`, `python3 -B -m unittest scripts/test_mcp_invite_page.py scripts/test_page_judge_relay.py scripts/test_llm_mcp_player.py` |
+| Everything | `zsh scripts/run_full_suite.sh` gives `205 PASS, 0 FAIL` (plus the 14 skipped local-socket tests passing individually); all 8 hero ultimates work in rooms; 12-second agent turn cap + host-only `end_match` (no contest); container recipe `deploy/Dockerfile.coolify` (`nginx` + `nodejs` + Python) | `zsh scripts/run_full_suite.sh`, `python3 -B -m unittest scripts/test_mcp_invite_page.py scripts/test_page_judge_relay.py scripts/test_llm_mcp_player.py` |
 
 ## What was decided by people
 
@@ -36,11 +36,11 @@ The owner decided the game rules, the eight heroes, the one-direction rule (the 
 
 | Criterion | Where to look |
 |---|---|
-| Potential impact | A game people can start in seconds from a QR code on phone or computer, 1 to 3 heroes a side, with an optional agent seat; `README.md` |
+| Potential impact | Zero-login Flash-era artillery resurrection playable in seconds from a QR code on phone or desktop (1v1–3v3), zero-server-LLM-cost BYO-agent multiplayer pattern over `/mcp`, and a reusable live benchmark for multi-agent spatial reasoning under wind/weather and a 12-second turn clock (`scripts/eval_agent_learning.py`); [`README.md`](README.md) |
 | Technical implementation | The Kiro table above, the measured table, `docs/KIRO_USAGE_20261116.md`, `.kiro/`, the tests (`scripts/test_*.js`, `scripts/test_*.py`) |
 | Design | The start screen, the battle screen and the one-picture layout shared by phones and computers (`scripts/test_phone_viewport.js`); `docs/ui_review_20261116.md` is the earlier layout review |
 | Innovation | Deterministic shared rules with a round hash over every unit so every device agrees; a relay that never simulates a match; an MCP seat that gets public information only; an optional online opponent that chooses among options the program computed |
-| Presentation | The demo video and the Devpost page; the README |
+| Presentation | [2.5-min Demo Video](https://youtu.be/t84FZvFd4D4), [Live Game](https://pumpkin.jace0423.com), the Devpost page, and [`README.md`](README.md) |
 
 ## Reproduce
 

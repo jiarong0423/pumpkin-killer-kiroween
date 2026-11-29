@@ -2,15 +2,24 @@
 
 **A Flash-era artillery duel, resurrected for the modern browser — phone, computer, and AI agents at one table.** Up to three heroes per side throw across a haunted fence while wind and weather shift every shot. Built for **Kiroween 2026 (Resurrection)** with Kiro specs, steering, hooks, custom agents, a Kiro Power (`play` skill), and a standard MCP server (`.kiro/`).
 
-**[▶ Play now: pumpkin.jace0423.com](https://pumpkin.jace0423.com)** (phone in landscape, or any desktop browser)
+**[▶ Play now: pumpkin.jace0423.com](https://pumpkin.jace0423.com)** · **[🎬 Watch 2.5-min Demo Video](https://youtu.be/t84FZvFd4D4)** · **[📋 Judges' Guide](JUDGES.md)**  
+*(Zero login — open on phone in landscape or any desktop browser)*
 
 **Why it matters.** Adobe ended Flash Player at the end of 2020, and the easy way to play Flash-era artillery duels went with it. Pumpkin Killer brings that duel back to the browser on phone and computer, and adds a seat an AI agent can take fairly: it gets only the public game state, with no random seed and no ballistic simulator ([protocol](docs/mcp_agent_protocol.md)).
 
 ![Pumpkin Killer 8 Playable Heroes](docs/gifs/all_heroes_20261126.gif)
 
-- **8 heroes** (Skeleton Spearman, Pumpkin Wizard, Bat-cat Assassin, Necromancer, Silver Cross Sister, Ghost Bride, Bell Tower Hunchback, Heavy Pumpkin Guard), each with a distinct weapon arc, status effects, and ultimate.
+| Live Gameplay | 3 v 3 Start Screen (Landscape Phone) |
+|---|---|
+| ![Live Gameplay](docs/gifs/gameplay_20261126.gif) | ![3v3 Start Screen](docs/media/ask_5_start_screen_3v3_667x375_current.jpg) |
+
+| Hero Ultimates (1–4) | Hero Ultimates (5–8) |
+|---|---|
+| ![Hero Ultimates Sheet 1](docs/ult_shots_20261118/ult_sheet_1.jpg) | ![Hero Ultimates Sheet 2](docs/ult_shots_20261118/ult_sheet_2.jpg) |
+
+- **8 heroes** (Skeleton Spearman, Pumpkin Wizard, Bat-cat Assassin, Necromancer, Silver Cross Sister, Ghost Bride, Bell Tower Hunchback, Heavy Pumpkin Guard), each with a distinct weapon arc, status effects, and ultimate (**all 8 hero ultimates work in live rooms**).
 - **4 battlefields** and **5 weather states** (clear, rain, storm, snow, fog) with shifting wind every round.
-- **1 v 1, 2 v 2, and 3 v 3** team matches across desktop browsers, mobile phones (landscape PWA), built-in AI, and external MCP agents.
+- **1 v 1, 2 v 2, and 3 v 3** team matches across desktop browsers, mobile phones (landscape PWA), built-in AI, and external MCP agents (**12-second agent turn cap** + **host-only End Match**).
 
 ---
 
@@ -117,7 +126,7 @@ flowchart LR
 | **Custom Agents** | 8 scoped agents (`builder`, `tester`, `researcher`, `rules-reviewer`, `asset-inventory`, `daily-logger`, `committer`, `pk-player`); `pk-player` is restricted to public MCP tools | `.kiro/agents/` |
 | **Kiro Power & Skill** | Custom Kiro Power (`pumpkin-killer-seat`) bundling an MCP server config and the **`play` skill** (`.kiro/powers/pumpkin-killer-seat/skills/play/SKILL.md`) for fair agent seat play | `.kiro/powers/pumpkin-killer-seat/` |
 | **MCP Integration** | Workspace MCP configuration connecting Kiro directly to the game's stdio MCP server | `.kiro/settings/mcp.json` |
-| **Property-Based Testing** | Seeded property runner checking non-negative damage, determinism, round hashes, weather bounds, flight termination, and hero balance bands | `scripts/test_properties.js` |
+| **Property-Based Testing** | 6 seeded property suites checking non-negative damage, determinism, round hashes, weather bounds, flight termination, and hero balance bands; Task 179 caught 4 real edge-case bugs unit tests missed (timeline ordering, rounded-hash assumption, fence flight comparison, Ghost Bride balance band; `docs/kiro_179_result.md`), all fixed in Task 181 (`docs/kiro_181_result.md`) | `scripts/test_properties.js` |
 | **Kiro Surfaces** | **Kiro CLI** (`kiro-cli chat` via `scripts/kiro_route.py` and ACP via `scripts/kiro_acp_route.py`) wrote the Python engine, initial relay, MCP server, and early tests; **Kiro IDE** ran a save-triggered hook; **Kiro Crew 0.12.2** ran a read-only doc audit (`docs/crew_audit_usage_doc_result.md`) | `scripts/kiro_route.py`, `scripts/kiro_acp_route.py` |
 
 Additional AI coding assistants handled later page wiring, team-battle integration, lobby AI fill, hosted MCP, `PageJudgeRelay`, and red-team fixes under the owner's direction; the owner decided every game rule and public text. Kiro results were independently re-run before acceptance (`docs/kiro_verified.json` records 38 audited verdicts across 109 result reports). External adversarial review by GLM-5.3 and DeepSeek V4 Pro (Nebius Token Factory API) tested 45 break-it cases (0 breaks) and surfaced 9 findings verified and fixed with tests ([`docs/llm/llm_findings_verdict_20261126.md`](docs/llm/llm_findings_verdict_20261126.md)).
@@ -135,7 +144,8 @@ Additional AI coding assistants handled later page wiring, team-battle integrati
 | **JS page vs Python engine flight parity** (both directions, wind & weather) | 67,456 shots each way, 0 mismatches | `docs/rear_rear_weather_wind_20261119.json` |
 | **Team engine simulation** | 6,667 matches at each of 1, 2, and 3 units per side, 20 rule checks, 0 failures | `redteam/evidence/sim_team_full_run2_20261122_summary.txt` |
 | **Built-in AI hit rates** (hits per throw) | Easy `0.141`, Normal `0.332`, Hard `0.462` | `node scripts/test_page_ai_hit_rates.js` |
-| **Full test suite** | `zsh scripts/run_full_suite.sh` gives `205 PASS, 0 FAIL` (14 skipped there; the 17 local-socket tests and `test_llm_mcp_player.py` pass when run one by one) | `zsh scripts/run_full_suite.sh` |
+| **Full test suite** | `zsh scripts/run_full_suite.sh` gives `205 PASS, 0 FAIL` (plus the 14 skipped local-socket tests passing individually) | `zsh scripts/run_full_suite.sh` |
+| **MCP agent public-view learning** | Throw error falls ~20% across rounds from public history alone (no seed or simulator) | `python3 -B scripts/eval_agent_learning.py` |
 | **Deployed container E2E** | Built and verified locally on 2026-11-24 (`deploy/entrypoint.sh` changed afterwards and the container was not rebuilt locally for those changes): page, relay, `/mcp` (`PageJudgeRelay` + Node.js 22), and health checks respond through nginx; late join into a started room is refused; foreign origins are blocked | `redteam/evidence/prepush_docker_e2e_20261124.txt` |
 
 Run the test suite:
@@ -162,6 +172,6 @@ Or run JS and Python tests individually (`for t in scripts/test_*.js; do node "$
 
 ## Licence & Provenance
 
-MIT Licence — see [`LICENSE`](LICENSE). Inspired by Flash-era artillery games; third-party licences, audio sources, and generated-art disclosures are documented in [`CREDITS.md`](CREDITS.md) and [`docs/ASSET_PROVENANCE.md`](docs/ASSET_PROVENANCE.md).
+MIT Licence — see [`LICENSE`](LICENSE). Inspired by Flash-era artillery games; third-party licences, audio sources, and generated-art disclosures are documented in [`CREDITS.md`](CREDITS.md) and [`docs/ASSET_PROVENANCE.md`](docs/ASSET_PROVENANCE.md). Opening and hero showcase clips in the demo video were generated with Google Flow, and background battle tracks with Flow Music; all gameplay footage and MCP AI turns are real.
 
 _Measurement dates: the hit-judging figures are from the 2026-11-19 build and the 6,667-matches-per-size team simulation from the 2026-11-22 build, both before the later one-throw damage limit. A silent agent seat on the hosted endpoint is released after three minutes without a call._
