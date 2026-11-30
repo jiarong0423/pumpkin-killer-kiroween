@@ -103,6 +103,10 @@ VALID_HERO_IDS = _load_valid_heroes()
 MAX_SPECTATORS_PER_ROOM = _env_number("PK_RELAY_MAX_SPECTATORS", 12)
 MAX_WRONG_CODES_PER_MINUTE_PER_ADDR = _env_number("PK_RELAY_MAX_WRONG_PER_ADDR", 20)
 ROOM_IDLE_SECONDS = _env_number("PK_RELAY_ROOM_IDLE_SECONDS", 1800, float)
+# External review 2026-11-29 item 2a: any message (a lobby page pings) resets the idle clock, so about 25 addresses could hold all 200 rooms as lobbies for ever.
+# A room that has not started is closed this long after it entered the lobby (creation, or the return to the lobby after a match), pings or not; a match in progress
+# is never cut. 0 turns the cap off. The value is the owner's to tune (2026-11-30 default: 15 minutes).
+LOBBY_MAX_SECONDS = _env_number("PK_RELAY_LOBBY_MAX_SECONDS", 900, float)
 SEAT_GRACE_SECONDS = _env_number("PK_RELAY_SEAT_GRACE_SECONDS", 120, float)   # a disconnected seat is kept this long for its resume (2 min for mobile app-switch/lock-screen safety); after it the seat is removed, an empty room is deleted and the remaining seats are told (red-team R6A-3)
 GATEWAY_TOKEN = os.getenv("PK_RELAY_GATEWAY_TOKEN", "")   # MCP-RISK-A: the hosted MCP gateway proves itself with this one-time random token and then names the real client address; empty = feature off
 TRUST_PROXY = os.getenv("PK_RELAY_TRUST_PROXY", "") == "1"   # behind the Cloudflare tunnel the peer address is the tunnel: take CF-Connecting-IP instead
@@ -241,6 +245,7 @@ class Room:
         self.log: list = []
         self.next_seq = 1
         self.started = False
+        self.lobby_since = time.monotonic()   # when the room last entered the lobby (LOBBY_MAX_SECONDS)
         self.seed: Optional[int] = None
         self.first_team: Optional[str] = None
         self.round = 1
@@ -379,6 +384,7 @@ class RelayServer:
         self.max_spectators = int(limits.get("max_spectators", MAX_SPECTATORS_PER_ROOM))
         self.max_wrong_per_addr = int(limits.get("max_wrong_per_addr", MAX_WRONG_CODES_PER_MINUTE_PER_ADDR))
         self.room_idle_seconds = float(limits.get("room_idle_seconds", ROOM_IDLE_SECONDS))
+        self.lobby_max_seconds = float(limits.get("lobby_max_seconds", LOBBY_MAX_SECONDS))
         self.seat_grace_seconds = float(limits.get("seat_grace_seconds", SEAT_GRACE_SECONDS))
         self.invite_seconds = float(limits.get("invite_seconds", INVITE_SECONDS))
         self.agent_pick_seconds = float(limits.get("agent_pick_seconds", AGENT_PICK_SECONDS))
@@ -415,18 +421,19 @@ class RelayServer:
             self._handle_socket, self.host, self.port, max_size=MAX_MESSAGE_BYTES, close_timeout=CLOSE_TIMEOUT_SECONDS,
             process_request=self._process_request,
         )
-        if any(value > 0 for value in (self.room_idle_seconds, self.seat_grace_seconds, self.invite_seconds, self.agent_pick_seconds)):
+        if any(value > 0 for value in (self.room_idle_seconds, self.lobby_max_seconds, self.seat_grace_seconds, self.invite_seconds, self.agent_pick_seconds)):
             self._reaper = asyncio.ensure_future(self._reap_idle_rooms())
 
     async def _reap_idle_rooms(self) -> None:
         """Close the sockets of rooms that have been silent for room_idle_seconds, so an idle room cannot hold memory for ever."""
-        periods = [value for value in (self.room_idle_seconds, self.seat_grace_seconds, self.invite_seconds, self.agent_pick_seconds) if value > 0]
+        periods = [value for value in (self.room_idle_seconds, self.lobby_max_seconds, self.seat_grace_seconds, self.invite_seconds, self.agent_pick_seconds) if value > 0]
         interval = max(0.05, min(2.0, min(periods) / 4.0))
         while True:
             await asyncio.sleep(interval)
             now = time.monotonic()
             await self._sweep_disconnected_seats(now)
             await self._sweep_agents(now)
+            await self._close_expired_lobbies(now)
             for code, room in list(self.rooms.items()):
                 if self.room_idle_seconds > 0 and now - self.last_seen.get(code, now) >= self.room_idle_seconds:
                     for websocket in list(room.clients):
@@ -434,6 +441,25 @@ class RelayServer:
                             await websocket.close(code=1001, reason="room idle")
                         except Exception:  # noqa: BLE001 - a socket that is already gone is fine
                             pass
+
+    async def _close_expired_lobbies(self, now: float) -> None:
+        """Delete every room that has waited in the lobby (not started) for lobby_max_seconds, then close its sockets. The room is removed first, so the
+        page's automatic resume gets unknown_token and the page stops for good ("room unreachable") instead of reopening the room (external review 2a)."""
+        if self.lobby_max_seconds <= 0:
+            return
+        for code, room in list(self.rooms.items()):
+            if room.started or now - room.lobby_since < self.lobby_max_seconds:
+                continue
+            for seat in list(room.sessions.values()):
+                await self._release_host_fillers(room, seat)
+                await self._release_invited(room, seat)
+            self.rooms.pop(code, None)
+            self.last_seen.pop(code, None)
+            for websocket in list(room.clients):
+                try:
+                    await websocket.close(code=1001, reason="lobby expired")
+                except Exception:  # noqa: BLE001 - a socket that is already gone is fine
+                    pass
 
     async def _expire_seat(self, room: Room, token: str) -> None:
         """One way to end a seat that stayed away past the grace period, shared by the sweep and the lazy check in `resume` (red-team R7A-1): the seat is removed, an empty
@@ -897,6 +923,7 @@ class RelayServer:
                     if seat.get("ai"):
                         await self._evict(room, seat, "host_left")   # cross-check: those computer seats lived in the old host's browser; the new host fills again
             room.started = False
+            room.lobby_since = time.monotonic()   # back in the lobby: the lobby cap starts again
             room.begin = False
             for seat in room.sessions.values():
                 if seat.get("agent"):

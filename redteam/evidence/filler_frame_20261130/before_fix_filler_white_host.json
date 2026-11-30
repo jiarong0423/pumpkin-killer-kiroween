@@ -1,0 +1,200 @@
+{
+ "checks": {
+  "host_sits_on_white": {
+   "pass": true,
+   "detail": "white"
+  },
+  "host_page_mirrored": {
+   "pass": true,
+   "detail": "right"
+  },
+  "filler_throws_from_mirrored_host": {
+   "pass": true,
+   "detail": {
+    "sends": 8,
+    "mirrored": 8
+   }
+  },
+  "filler_world_side_and_direction": {
+   "pass": false,
+   "detail": [
+    {
+     "mirrored": true,
+     "worldStartX": 1402,
+     "worldDirX": 1,
+     "worldUnit": "right_0",
+     "uId": "left_0",
+     "uProfile": "wizard",
+     "weapon": "cannonball",
+     "team": "white",
+     "dirX": -1,
+     "start": {
+      "x": 518,
+      "y": 742
+     },
+     "angle": 70,
+     "power": 18,
+     "land": {
+      "x": 543.5697205116915,
+      "y": 866.2212765141446
+     },
+     "wind": 3.5
+    },
+    {
+     "mirrored": true,
+     "worldStartX": 518,
+     "worldDirX": -1,
+     "worldUnit": "left_1",
+     "uId": "right_1",
+     "uProfile": "bat",
+     "weapon": "proj_shuriken",
+     "team": "red",
+     "dirX": 1,
+     "start": {
+      "x": 1402,
+      "y": 750
+     },
+     "angle": 58,
+     "power": 32.6,
+     "land": {
+      "x": 1754.2667452599012,
+      "y": 866.6467891678136
+     },
+     "wind": 4
+    },
+    {
+     "mirrored": true,
+     "worldStartX": 1510,
+     "worldDirX": 1,
+     "worldUnit": "right_0",
+     "uId": "left_0",
+     "uProfile": "wizard",
+     "weapon": "cannonball",
+     "team": "white",
+     "dirX": -1,
+     "start": {
+      "x": 410,
+      "y": 742
+     },
+     "angle": 76,
+     "power": 18,
+     "land": {
+      "x": 315.5508375542166,
+      "y": 860.2665242478832
+     },
+     "wind": -2.7
+    }
+   ]
+  },
+  "no_differs_lines": {
+   "pass": false,
+   "detail": [
+    "relay claimed landing differs 1529.963612821642 1376 DIAG {\"unit\":\"left_0\",\"uId\":\"left_0\",\"uProfile\":\"wizard\",\"remoteProfile\":\"wizard\",\"remoteWave\":false,\"side\":\"left\",\"mate\":true,\"dirX\":1,\"angle\":70,\"power\":18,\"start\":{\"x\":1402,\"y\":742},\"claimed\":{\"x\":1376,\"y\":866},\"seat\":\"white-1\",\"wind\":3.5,\"wall\":100}",
+    "relay claimed landing differs 450.39992140676577 166 DIAG {\"unit\":\"right_1\",\"uId\":\"right_1\",\"uProfile\":\"bat\",\"remoteProfile\":\"bat\",\"remoteWave\":false,\"side\":\"right\",\"mate\":false,\"dirX\":-1,\"angle\":58,\"power\":32.6,\"start\":{\"x\":518,\"y\":750},\"claimed\":{\"x\":166,\"y\":867},\"seat\":\"red-2\",\"wind\":4,\"wall\":100}",
+    "relay claimed landing differs 1486.0091624457834 1604 DIAG {\"unit\":\"left_0\",\"uId\":\"left_0\",\"uProfile\":\"wizard\",\"remoteProfile\":\"wizard\",\"remoteWave\":false,\"side\":\"left\",\"mate\":true,\"dirX\":1,\"angle\":76,\"power\":18,\"start\":{\"x\":1510,\"y\":742},\"claimed\":{\"x\":1604,\"y\":860},\"seat\":\"white-1\",\"wind\":-2.7,\"wall\":92}",
+    "relay claimed landing differs 273.9065880734323 288 DIAG {\"unit\":\"right_1\",\"uId\":\"right_1\",\"uProfile\":\"bat\",\"remoteProfile\":\"bat\",\"remoteWave\":false,\"side\":\"right\",\"mate\":false,\"dirX\":-1,\"angle\":58,\"power\":32.6,\"start\":{\"x\":518,\"y\":750},\"claimed\":{\"x\":288,\"y\":867},\"seat\":\"red-2\",\"wind\":-0.2,\"wall\":92}"
+   ]
+  },
+  "world_health_equal": {
+   "pass": true,
+   "detail": [
+    "left_0=112,left_1=132,right_0=0,right_1=135",
+    "left_0=112,left_1=132,right_0=0,right_1=135"
+   ]
+  }
+ },
+ "problems": [
+  "filler_world_side_and_direction: [{\"mirrored\":true,\"worldStartX\":1402,\"worldDirX\":1,\"worldUnit\":\"right_0\",\"uId\":\"left_0\",\"uProfile\":\"wizard\",\"weapon\":\"cannonball\",\"team\":\"white\",\"dirX\":-1,\"start\":{\"x\":518,\"y\":742},\"angle\":70,\"power\":18,\"land\":{\"x\":543.5697205116915,\"y\":866.2212765141446},\"wind\":3.5},{\"mirrored\":true,\"worldStartX\":518,\"worldDirX\":-1,\"worldUnit\":\"left_1\",\"uId\":\"right_1\",\"uProfile\":\"bat\",\"weapon\":\"proj_shuriken\",\"te",
+  "no_differs_lines: [\"relay claimed landing differs 1529.963612821642 1376 DIAG {\\\"unit\\\":\\\"left_0\\\",\\\"uId\\\":\\\"left_0\\\",\\\"uProfile\\\":\\\"wizard\\\",\\\"remoteProfile\\\":\\\"wizard\\\",\\\"remoteWave\\\":false,\\\"side\\\":\\\"left\\\",\\\"mate\\\":true,\\\"dirX\\\":1,\\\"angle\\\":70,\\\"power\\\":18,\\\"start\\\":{\\\"x\\\":1402,\\\"y\\\":742},\\\"claimed\\\":{\\\"x\\\":1376,\\\"y\\\":866},\\\"seat\\\":\\\"white-1\\\",\\\"wind\\\":3.5,\\\"wall\\\":100}\",\"relay claimed landing differs 450.39992"
+ ],
+ "sendsSample": [
+  {
+   "mirrored": true,
+   "worldStartX": 1402,
+   "worldDirX": 1,
+   "worldUnit": "right_0",
+   "uId": "left_0",
+   "uProfile": "wizard",
+   "weapon": "cannonball",
+   "team": "white",
+   "dirX": -1,
+   "start": {
+    "x": 518,
+    "y": 742
+   },
+   "angle": 70,
+   "power": 18,
+   "land": {
+    "x": 543.5697205116915,
+    "y": 866.2212765141446
+   },
+   "wind": 3.5
+  },
+  {
+   "mirrored": true,
+   "worldStartX": 518,
+   "worldDirX": -1,
+   "worldUnit": "left_1",
+   "uId": "right_1",
+   "uProfile": "bat",
+   "weapon": "proj_shuriken",
+   "team": "red",
+   "dirX": 1,
+   "start": {
+    "x": 1402,
+    "y": 750
+   },
+   "angle": 58,
+   "power": 32.6,
+   "land": {
+    "x": 1754.2667452599012,
+    "y": 866.6467891678136
+   },
+   "wind": 4
+  },
+  {
+   "mirrored": true,
+   "worldStartX": 1510,
+   "worldDirX": 1,
+   "worldUnit": "right_0",
+   "uId": "left_0",
+   "uProfile": "wizard",
+   "weapon": "cannonball",
+   "team": "white",
+   "dirX": -1,
+   "start": {
+    "x": 410,
+    "y": 742
+   },
+   "angle": 76,
+   "power": 18,
+   "land": {
+    "x": 315.5508375542166,
+    "y": 860.2665242478832
+   },
+   "wind": -2.7
+  },
+  {
+   "mirrored": true,
+   "worldStartX": 518,
+   "worldDirX": -1,
+   "worldUnit": "left_1",
+   "uId": "right_1",
+   "uProfile": "bat",
+   "weapon": "proj_shuriken",
+   "team": "red",
+   "dirX": 1,
+   "start": {
+    "x": 1402,
+    "y": 750
+   },
+   "angle": 58,
+   "power": 32.6,
+   "land": {
+    "x": 1631.8600785932344,
+    "y": 866.6467891678136
+   },
+   "wind": -0.2
+  }
+ ]
+}

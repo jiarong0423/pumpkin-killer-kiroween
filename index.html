@@ -1815,8 +1815,10 @@
         if (!curOpen || roundNum !== cur.round || cur.phase !== filler.team || cur.round !== st.round || relayPhaseTaken(cur)) return;
         filler.lastActedKey = key;
         const prof = HERO_PROFILES[u.profile] || HERO_PROFILES.skeleton;
-        const dirX = filler.team === "red" ? 1 : -1;
-        const oppSide = filler.team === "red" ? "right" : "left";
+        // In this page's frame (red team review 2026-11-30): a white host's page is mirrored, so the team colour is not the direction here. u.x, the targets and the
+        // wind are page values; what goes to the relay is turned into world values below (filler.client has no perspective of its own).
+        const dirX = side === "left" ? 1 : -1;
+        const oppSide = side === "left" ? "right" : "left";
         const targets = unitsOf(oppSide).filter(t => t.hp > 0);
         const tgt = targets.length ? targets.reduce((best, t) => (t.hp < best.hp || (t.hp === best.hp && Math.abs(t.x - u.x) < Math.abs(best.x - u.x))) ? t : best, targets[0]) : unitOf(oppSide);
         const fwd = prof.weapon === "cannonball" ? WIZARD_MUZZLE.fwd : (prof.weapon === "proj_shield" ? 51 : 58);
@@ -1830,7 +1832,7 @@
           const angle = plan.angle, power = plan.power;
           try {
             const land = relayFlightLanding(start.x, start.y, power, angle, dirX, prof.weapon === "proj_soundwave");   // the real landing: a made-up one (the target) raised "out of sync" on every computer throw
-            filler.client.sendAction({ round: cur.round, phase: filler.team, unit: worldUnit, kind: "throw", angle, power, start, dirX, claimed_landing: { x: Math.round(land.x), y: Math.round(land.y) } });
+            filler.client.sendAction({ round: cur.round, phase: filler.team, unit: worldUnit, kind: "throw", angle, power, start: { x: round1(localPerspective.x(start.x)), y: start.y }, dirX: localPerspective.worldDirX(dirX), claimed_landing: { x: Math.round(localPerspective.x(land.x)), y: Math.round(land.y) } });
             filler.client.endTurn(cur.round, filler.team);
           } catch (_) {}
         };
@@ -1843,7 +1845,7 @@
           const die = 1 + Math.floor(Math.random() * 6);
           const prevX = u.x;
           try {
-            filler.client.sendAction({ round: cur.round, phase: filler.team, unit: worldUnit, kind: "move", die, dirX: moveDir * dirX });
+            filler.client.sendAction({ round: cur.round, phase: filler.team, unit: worldUnit, kind: "move", die, dirX: localPerspective.worldDirX(moveDir * dirX) });
           } catch (_) {}
           let tries = 0;
           const waitMove = () => {

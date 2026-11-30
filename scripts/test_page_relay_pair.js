@@ -282,6 +282,17 @@ check('2 v 2 over the hub: team size and heroes arrive, units rotate in step, id
   ['left', 'right'].forEach(side => assert.deepStrictEqual(A.units(side).map(u => Math.round(u.hp * 10)), B.units(side === 'left' ? 'right' : 'left').map(u => Math.round(u.hp * 10)), 'unit hp equal (' + side + ')'));
 });
 
+check('a computer seat in a room aims in its own page frame and sends world values (red team 2026-11-30: a white host page is mirrored; seed 3 room monkey)', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+  const at = html.indexOf('function maybeTriggerFillerTurn'); const body = at < 0 ? '' : html.slice(at, at + 9000);   // the function and its timer body
+  assert.ok(body.length > 1000, 'maybeTriggerFillerTurn not found');
+  assert.ok(!/const dirX = filler\.team === "red"/.test(body), 'the direction must come from the unit\'s side on this page, not the team colour');
+  assert.ok(/const dirX = side === "left" \? 1 : -1;/.test(body) && /const oppSide = side === "left" \? "right" : "left";/.test(body), 'page-frame direction and enemy side');
+  assert.ok(/kind: "throw", angle, power, start: \{ x: round1\(localPerspective\.x\(start\.x\)\)/.test(body), 'the start is sent in world x');
+  assert.ok(/dirX: localPerspective\.worldDirX\(dirX\), claimed_landing: \{ x: Math\.round\(localPerspective\.x\(land\.x\)\)/.test(body), 'direction and claimed landing are sent in world values');
+  assert.ok(/kind: "move", die, dirX: localPerspective\.worldDirX\(moveDir \* dirX\)/.test(body), 'a move is sent with a world direction');
+});
+
 check('one page against the computer never touches the relay: no relay message, the old coin and order', () => {
   const P = loadPage({ team: 1 });
   assert.strictEqual(P.eval('relayLive()'), false);

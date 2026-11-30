@@ -126,5 +126,76 @@ class SocketAdmissionTest(unittest.IsolatedAsyncioTestCase):
             await relay.close()
 
 
+# Lobby lifetime cap (external security review 2026-11-29 item 2a; P2 close-out 2026-11-30): a lobby page pings, so the idle clock alone never closes a held lobby.
+import json  # noqa: E402
+import pk_relay  # noqa: E402
+from pk_relay import Room  # noqa: E402
+
+
+class LobbyFakeSocket:
+    def __init__(self):
+        self.sent = []
+        self.closed = None
+        self.remote_address = ("203.0.113.9", 5000)
+        self.request_headers = {}
+
+    async def send(self, raw):
+        self.sent.append(json.loads(raw))
+
+    async def close(self, code=1000, reason=""):
+        self.closed = (code, reason)
+
+
+def lobby_room_with_client(code, started, lobby_age, now):
+    room = Room(code)
+    room.started = started
+    room.lobby_since = now - lobby_age
+    sock = LobbyFakeSocket()
+    room.clients = {sock: {"team": "red", "seat_id": "seat-" + code}}
+    return room, sock
+
+
+class LobbyMaxTest(unittest.TestCase):
+    def test_default_is_fifteen_minutes(self):
+        self.assertEqual(pk_relay.LOBBY_MAX_SECONDS, 900)
+
+    def test_old_lobby_is_deleted_and_closed(self):
+        relay = RelayServer("127.0.0.1", 0, lobby_max_seconds=600)
+        now = time.monotonic()
+        old, old_sock = lobby_room_with_client("OLDLOB", False, 601, now)
+        young, young_sock = lobby_room_with_client("NEWLOB", False, 30, now)
+        playing, playing_sock = lobby_room_with_client("PLAYNG", True, 5000, now)
+        for room in (old, young, playing):
+            relay.rooms[room.code] = room
+            relay.last_seen[room.code] = now   # it just pinged: the idle clock does not save it
+        asyncio.run(relay._close_expired_lobbies(now))
+        self.assertNotIn("OLDLOB", relay.rooms)
+        self.assertNotIn("OLDLOB", relay.last_seen)
+        self.assertEqual(old_sock.closed, (1001, "lobby expired"))
+        self.assertIn("NEWLOB", relay.rooms)
+        self.assertIsNone(young_sock.closed)
+        self.assertIn("PLAYNG", relay.rooms, "a match in progress must never be cut")
+        self.assertIsNone(playing_sock.closed)
+
+    def test_zero_turns_the_cap_off(self):
+        relay = RelayServer("127.0.0.1", 0, lobby_max_seconds=0)
+        now = time.monotonic()
+        old, old_sock = lobby_room_with_client("OLDLOB", False, 99999, now)
+        relay.rooms[old.code] = old
+        asyncio.run(relay._close_expired_lobbies(now))
+        self.assertIn("OLDLOB", relay.rooms)
+        self.assertIsNone(old_sock.closed)
+
+    def test_new_room_starts_its_period_now(self):
+        before = time.monotonic()
+        room = Room("FRESH1")
+        self.assertGreaterEqual(room.lobby_since, before)
+
+    def test_return_to_lobby_restarts_the_period(self):
+        source = (Path(__file__).resolve().parent / "pk_relay.py").read_text(encoding="utf-8")
+        self.assertIn("room.started = False\n            room.lobby_since = time.monotonic()", source,
+                      "the back-to-lobby path must reset lobby_since, or a group that just finished a match would be closed")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
