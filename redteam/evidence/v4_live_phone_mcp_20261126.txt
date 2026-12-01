@@ -1,0 +1,240 @@
+# V4 Live E2E Verification — Real Android Phone + Remote /mcp PageJudgeRelay (2026-11-26)
+base=https://pumpkin.jace0423.com code=6PNUJV drv_rc=0 red_rc=0 white_rc=0
+started=2026-11-26T04:58:19.976Z ended=2026-11-26T05:03:18.732Z
+devices: HostPC (desktop Chrome 1366x768) + Phone (real Android 10 RMX2075 Chrome 720x266 dpr=3 via CDP) + RedLive (/mcp PageJudgeRelay) + WhiteLive (/mcp PageJudgeRelay) + 2 Computer fill seats
+problems=0 pageErrors_host=0 pageErrors_phone=0 driver_events=89 OUT_OF_SYNC=0
+
+== Matches ==
+Match 1: start=15.902s end=147.259s throws={'host': 7, 'phone': 8} stalls=[] labels=['HostPC', 'RedLive', 'Computer', 'Phone', 'WhiteLive', 'Computer'] winnerHost=red winnerPhone=red sameEndOnBothDevices=True
+Match 2: start=160.696s end=296.963s throws={'host': 6, 'phone': 6} stalls=[] labels=['HostPC', 'RedLive', 'Computer', 'Phone', 'WhiteLive', 'Computer'] winnerHost=red winnerPhone=red sameEndOnBothDevices=True
+
+== driver_summary.json ==
+{
+ "base": "https://pumpkin.jace0423.com",
+ "started": "2026-11-26T04:58:19.976Z",
+ "matches": [
+  {
+   "n": 1,
+   "start": 15.902,
+   "throws": {
+    "host": 7,
+    "phone": 8
+   },
+   "stalls": [],
+   "labels": [
+    "HostPC",
+    "RedLive",
+    "Computer",
+    "Phone",
+    "WhiteLive",
+    "Computer"
+   ],
+   "end": 147.259,
+   "winnerHost": "red",
+   "winnerPhone": "red",
+   "hpHost": [
+    {
+     "id": "left_0",
+     "hp": 93,
+     "alive": true,
+     "label": "HostPC"
+    },
+    {
+     "id": "left_1",
+     "hp": 188,
+     "alive": true,
+     "label": "RedLive"
+    },
+    {
+     "id": "left_2",
+     "hp": 142,
+     "alive": true,
+     "label": "Computer"
+    },
+    {
+     "id": "right_0",
+     "hp": 0,
+     "alive": false,
+     "label": "Phone"
+    },
+    {
+     "id": "right_1",
+     "hp": 0,
+     "alive": false,
+     "label": "WhiteLive"
+    },
+    {
+     "id": "right_2",
+     "hp": 0,
+     "alive": false,
+     "label": "Computer"
+    }
+   ],
+   "hpPhone": [
+    {
+     "id": "left_0",
+     "hp": 93,
+     "alive": true,
+     "label": "HostPC"
+    },
+    {
+     "id": "left_1",
+     "hp": 188,
+     "alive": true,
+     "label": "RedLive"
+    },
+    {
+     "id": "left_2",
+     "hp": 142,
+     "alive": true,
+     "label": "Computer"
+    },
+    {
+     "id": "right_0",
+     "hp": 0,
+     "alive": false,
+     "label": "Phone"
+    },
+    {
+     "id": "right_1",
+     "hp": 0,
+     "alive": false,
+     "label": "WhiteLive"
+    },
+    {
+     "id": "right_2",
+     "hp": 0,
+     "alive": false,
+     "label": "Computer"
+    }
+   ],
+   "sameEndOnBothDevices": true
+  },
+  {
+   "n": 2,
+   "start": 160.696,
+   "throws": {
+    "host": 6,
+    "phone": 6
+   },
+   "stalls": [],
+   "labels": [
+    "HostPC",
+    "RedLive",
+    "Computer",
+    "Phone",
+    "WhiteLive",
+    "Computer"
+   ],
+   "end": 296.963,
+   "winnerHost": "red",
+   "winnerPhone": "red",
+   "hpHost": [
+    {
+     "id": "left_0",
+     "hp": 0,
+     "alive": false,
+     "label": "HostPC"
+    },
+    {
+     "id": "left_1",
+     "hp": 140,
+     "alive": true,
+     "label": "RedLive"
+    },
+    {
+     "id": "left_2",
+     "hp": 142,
+     "alive": true,
+     "label": "Computer"
+    },
+    {
+     "id": "right_0",
+     "hp": 0,
+     "alive": false,
+     "label": "Phone"
+    },
+    {
+     "id": "right_1",
+     "hp": 0,
+     "alive": false,
+     "label": ""
+    },
+    {
+     "id": "right_2",
+     "hp": 0,
+     "alive": false,
+     "label": "Computer"
+    }
+   ],
+   "hpPhone": [
+    {
+     "id": "left_0",
+     "hp": 0,
+     "alive": false,
+     "label": "HostPC"
+    },
+    {
+     "id": "left_1",
+     "hp": 140,
+     "alive": true,
+     "label": "RedLive"
+    },
+    {
+     "id": "left_2",
+     "hp": 142,
+     "alive": true,
+     "label": "Computer"
+    },
+    {
+     "id": "right_0",
+     "hp": 0,
+     "alive": false,
+     "label": "Phone"
+    },
+    {
+     "id": "right_1",
+     "hp": 0,
+     "alive": false,
+     "label": "WhiteLive"
+    },
+    {
+     "id": "right_2",
+     "hp": 0,
+     "alive": false,
+     "label": "Computer"
+    }
+   ],
+   "sameEndOnBothDevices": true
+  }
+ ],
+ "problems": [],
+ "pageErrors": {
+  "host": [],
+  "phone": [],
+  "hostConsole": [],
+  "phoneConsole": []
+ },
+ "code": "6PNUJV",
+ "ended": "2026-11-26T05:03:18.732Z"
+}
+
+== RedLive (34 log lines, last 8) ==
+{"t": 1795669364.3, "agent": "RedLive", "what": "submit", "unit": "red_2", "round": 17, "phase": "human", "err": false, "body": "{'ok': True, 'unit': 'red_2', 'action': 'throw', 'angle': 45.301578898511195, 'power': 77.57776427046363, 'end_turn_args': {'round': 17, 'phase': 'human'}, 'next': 'Your unit has used its attack. Call"}
+{"t": 1795669368.4, "agent": "RedLive", "what": "end_turn", "round": 17, "phase": "human", "err": false, "body": "{'ended': 'human', 'phase': 'human', 'round': 18}"}
+{"t": 1795669376.2, "agent": "RedLive", "what": "submit", "unit": "red_2", "round": 19, "phase": "human", "err": false, "body": "{'ok': True, 'unit': 'red_2', 'action': 'throw', 'angle': 45.48157183501604, 'power': 64.06376451706576, 'end_turn_args': {'round': 19, 'phase': 'human'}, 'next': 'Your unit has used its attack. Call "}
+{"t": 1795669380.3, "agent": "RedLive", "what": "end_turn", "round": 19, "phase": "human", "err": false, "body": "{'ended': 'human', 'phase': 'human', 'round': 20}"}
+{"t": 1795669388.3, "agent": "RedLive", "what": "submit", "unit": "red_2", "round": 21, "phase": "human", "err": false, "body": "{'ok': True, 'unit': 'red_2', 'action': 'throw', 'angle': 48.25032533268167, 'power': 70.26485858964155, 'end_turn_args': {'round': 21, 'phase': 'human'}, 'next': 'Your unit has used its attack. Call "}
+{"t": 1795669392.4, "agent": "RedLive", "what": "end_turn", "round": 21, "phase": "human", "err": false, "body": "{'ended': 'human', 'phase': 'human', 'round': 22}"}
+{"t": 1795669396.7, "agent": "RedLive", "what": "game_over", "n": 2, "winner": "red", "throws": 14, "ends": 14}
+{"t": 1795669397.0, "agent": "RedLive", "what": "DONE", "matches": 2, "throws": 14, "ends": 14}
+
+== WhiteLive (20 log lines, last 8) ==
+{"t": 1795669292.0, "agent": "WhiteLive", "what": "submit", "unit": "white_2", "round": 5, "phase": "agent", "err": false, "body": "{'ok': True, 'unit': 'white_2', 'action': 'throw', 'angle': 52.57537434261742, 'power': 89.19845598964048, 'end_turn_args': {'round': 5, 'phase': 'agent'}, 'next': 'Your unit has used its attack. Call"}
+{"t": 1795669296.1, "agent": "WhiteLive", "what": "end_turn", "round": 5, "phase": "agent", "err": false, "body": "{'ended': 'agent', 'phase': 'agent', 'round': 6}"}
+{"t": 1795669310.7, "agent": "WhiteLive", "what": "submit", "unit": "white_2", "round": 8, "phase": "agent", "err": false, "body": "{'ok': True, 'unit': 'white_2', 'action': 'throw', 'angle': 53.713411779626156, 'power': 77.37419946068847, 'end_turn_args': {'round': 8, 'phase': 'agent'}, 'next': 'Your unit has used its attack. Cal"}
+{"t": 1795669315.2, "agent": "WhiteLive", "what": "end_turn", "round": 8, "phase": "agent", "err": false, "body": "{'ended': 'agent', 'phase': 'agent', 'round': 9}"}
+{"t": 1795669327.2, "agent": "WhiteLive", "what": "submit", "unit": "white_2", "round": 11, "phase": "agent", "err": false, "body": "{'ok': True, 'unit': 'white_2', 'action': 'throw', 'angle': 48.21139501035188, 'power': 90.53122699554925, 'end_turn_args': {'round': 11, 'phase': 'agent'}, 'next': 'Your unit has used its attack. Cal"}
+{"t": 1795669331.3, "agent": "WhiteLive", "what": "end_turn", "round": 11, "phase": "agent", "err": false, "body": "{'ended': 'agent', 'phase': 'agent', 'round': 12}"}
+{"t": 1795669396.7, "agent": "WhiteLive", "what": "game_over", "n": 2, "winner": "red", "throws": 7, "ends": 7}
+{"t": 1795669397.0, "agent": "WhiteLive", "what": "DONE", "matches": 2, "throws": 7, "ends": 7}

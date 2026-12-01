@@ -1,0 +1,48 @@
+{
+ "id": "A_2v2_2web_2agent",
+ "started": "2026-11-27T19:42:47.360Z",
+ "problems": [],
+ "room": "V6VEMS",
+ "lobby": [
+  [
+   "seat:Owner:wizard",
+   "seat:HaikuBot:reaper:agent"
+  ],
+  [
+   "seat:ClaudeWeb:bat",
+   "seat:DeepSeekBo:wizard:agent"
+  ]
+ ],
+ "seats": [
+  "left_0 Owner 112",
+  "left_1 HaikuBot 129",
+  "right_0 ClaudeWeb 132",
+  "right_1 DeepSeekBo 112"
+ ],
+ "throws": {
+  "Owner": 6,
+  "ClaudeWeb": 6
+ },
+ "matchSeconds": 202.3,
+ "lastRound": 19,
+ "ends": [
+  {
+   "who": "Owner",
+   "winner": "red",
+   "hp": "left_0=0 left_1=129 right_0=0 right_1=0"
+  },
+  {
+   "who": "ClaudeWeb",
+   "winner": "red",
+   "hp": "left_0=0 left_1=129 right_0=0 right_1=0"
+  }
+ ],
+ "pageErrors": {
+  "Owner": [],
+  "ClaudeWeb": []
+ },
+ "agentExit": [
+  0,
+  0
+ ]
+}

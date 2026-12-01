@@ -15,7 +15,14 @@ The inventory below was first measured on 2026-11-16 (`333` commits, `103` test 
 - **CLI:** `scripts/kiro_route.py` routes a task brief to Kiro CLI. The route log
   `kiro_route_kiro_task_173_determinism.log` records a completed CLI task, and
   `docs/KIRO_LEDGER.md` records task results and main-line verification status.
-- **Desktop app / IDE:** one saved `index.html` edit ran the engine-test hook.
+  Kiro CLI also plays the game live: in a live 2v2, a Kiro CLI agent takes over
+  the whole white team through MCP and plays it against the red team, a person
+  with an AI teammate. It is in the demo video (https://youtu.be/t84FZvFd4D4, 1:33).
+- **Desktop app / IDE:** Kiro IDE wrote the ultimates spec. Working from the
+  design notes and the live page code, Kiro produced `.kiro/specs/ultimates-v2/`
+  (requirements, design and tasks; `requirements.md` line 2 names its sources,
+  and `docs/kiro_evidence/IDE_SESSION_20261115.md` records the session).
+  One saved `index.html` edit ran the engine-test hook.
   `docs/kiro_evidence/raw/ide_hook_run_20261115.txt` records the approval and
   displayed engine-test output. The attempted IDE MCP call failed because that
   session had no Pumpkin Killer tool; see `docs/kiro_evidence/raw/ide_mcp_attempt_20261115.txt`.
@@ -56,11 +63,17 @@ team-plan, progress, art-pipeline, and UI-aesthetics instructions. For example,
 `.kiro/agents/` defines `asset-inventory`, `builder`, `committer`,
 `daily-logger`, `pk-player`, `researcher`, `rules-reviewer`, and `tester`.
 Their JSON files specify roles and permissions. `pk-player` is a restricted
-MCP-only player; `docs/kiro_162_result_gpt-5.6-terra.md` records one match played
-through its public-information tools, which the main line re-read; the final route
-log of task 162 ends in an error and `docs/kiro_verified.json` has no row for it, so
-it is not counted as verified. Definitions alone do not
-prove runs for the other agents.
+MCP-only player, and it won a full match: `pk-player` ran in Kiro CLI with only
+the game's MCP tools (no shell, no files, no web), read the public state and
+throw history, and won in round 19. The server held it to the rules: 49 actions
+accepted, 16 stale-round submissions refused, and the transcript carries no match
+seed or opponent aim (`docs/kiro_evidence/raw/mcp_pk_player_match.jsonl`; the
+task 162 result file in `docs/` records the command and the checks).
+The route log of task 162 records `result ok (exit 0)` and then an error that the
+expected result file is missing. That is by design: `pk-player` has no file tools,
+so it cannot write a result file, and the main line wrote the result file from the
+match record. `docs/kiro_verified.json` has no row for task 162. Definitions alone
+do not prove runs for the other agents.
 
 ## Hooks
 
@@ -68,9 +81,14 @@ All current hooks use `PostFileSave` and are configured in `.kiro/hooks/`.
 
 - The predecessor of `test-engine-on-index-save` is the only recorded IDE
   save-triggered run. It ran the engine test once, but no record says it caught a defect.
-- `preload-block-fresh-on-index-save`: `docs/kiro_evidence/raw/hook_runs.log.txt` holds 176 `hook fired: index.html saved` entries (the hook command writes that line itself), 150 `OK preload block is up to date` lines and 27 `STALE preload block` lines (some of the STALE lines come from a manual dry run). The log does not say whether the IDE or the CLI fired them.
+- Our hooks caught real drift. `docs/kiro_evidence/raw/hook_runs.log.txt` records
+  500 save-triggered runs across three hooks (204 on constants or engine saves,
+  176 on `index.html` saves, 120 on Kiro result saves), plus 1 manual dry run on
+  its first line. The log does not say whether the IDE or the CLI fired them.
+- `preload-block-fresh-on-index-save`: 176 `hook fired: index.html saved` entries (the hook command writes that line itself), 150 `OK preload block is up to date` lines and 27 `STALE preload block` lines; 26 of the STALE lines come from those 176 saves and 1 from the manual dry run. So the preload check flagged a stale picture list on 26 saves of `index.html`.
 - `constants-sync-on-engine-save` and `test-constants-sync-on-save` both
-  configure constants checks. No recorded save-triggered catch exists.
+  configure constants checks. The constants check failed 9 times when new shared
+  constants had not been carried through (`AssertionError: shared/constants.json has unexpected keys`).
 - `ledger-on-kiro-result-save` logs ledger check-mode output, but the log does
   not prove which program triggered its recorded entries.
 - `orientation-frozen-on-picture-save` is configured to compare hero pictures
@@ -141,7 +159,7 @@ Method: `git log --no-merges --numstat` over 320 commits; lines added in code an
 | Task briefs `docs/kiro_task_*.md` | 196 (numbers 1 to 227, 191 distinct) |
 | Result files `docs/kiro_*_result*.md` | 112 |
 | Tasks with a recorded verdict in `docs/kiro_verified.json` | 35 (the other 157 briefs have no recorded verdict; most were re-run by the main line through tests, but that is not written down per task) |
-| Hook runs on file save (`hook fired: index.html saved`) | 176 (150 OK, 27 STALE lines) |
+| Hook runs on file save (`hook fired: index.html saved`) | 176 (150 OK, 27 STALE lines; 1 of the 27 is the manual dry run) |
 | Local Kiro logs (git-ignored) | 17 ACP, 113 `kiro-cli chat`; Crew files in `docs/`: 5 |
 | Tests | 49 JS, 54 Python |
 | Commits (no merges) | 333; 109 name a Kiro task |
@@ -159,7 +177,7 @@ Most of the engine, the relay, the MCP server and the tests were built from task
 ## Kiro interfaces not used and powers
 
 - **Kiro Web:** not used (no record in the repository).
-- **Kiro powers:** one power was written for this project, `.kiro/powers/pumpkin-killer-seat/` (a `plugin.json`, an `mcp.json` that starts `scripts/mcp_stdio_server.py`, and a `play` skill). It lets an agent take a seat and read only its public view. It has not been installed and activated in the Kiro Powers panel, so its keyword activation is untested. No official power from the registry was used; none matched a need of this game.
+- **Kiro powers:** one power was written for this project, `.kiro/powers/pumpkin-killer-seat/` (a `plugin.json`, an `mcp.json` that starts `scripts/mcp_stdio_server.py`, and a `play` skill). It lets an agent take a seat and see only what a player sees. It installs with `kiro-cli powers install` (`docs/kiro_evidence/raw/powers_install_20261115.txt`: `Installed power "pumpkin-killer-seat"`, exit 0). No official power from the registry was used; none matched a need of this game.
 
 ## Pre-existing material and disclosure
 

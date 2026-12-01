@@ -20,6 +20,7 @@
 - **8 heroes** (Skeleton Spearman, Pumpkin Wizard, Bat-cat Assassin, Necromancer, Silver Cross Sister, Ghost Bride, Bell Tower Hunchback, Heavy Pumpkin Guard), each with a distinct weapon arc, status effects, and ultimate (**all 8 hero ultimates work in rooms**: every hero's ultimate fires on both pages in `scripts/test_page_relay_pair.js`; the real relay with Shield Wall and necromancer flames in `redteam/evidence/ultimates_20261129/`).
 - **4 battlefields** and **5 weather states** (clear, rain, storm, snow, fog) with shifting wind every round.
 - **1 v 1, 2 v 2, and 3 v 3** team matches across desktop browsers, mobile phones (landscape PWA), built-in AI, and external MCP agents (**12-second agent turn cap** + **host-only End Match**).
+- **Real AI agents play on the live site.** In a 2v2 on pumpkin.jace0423.com, two AI agents each took a seat through `/mcp` and chose the angle and power of every shot: 25 agent shots, all 25 accepted by the server, no fallback, played to the end with both screens showing the same result. An AI agent has also played from `/mcp` against its author on a real Android phone. For cross-device stability, an automated run on the live site put a real Android phone, a desktop, two scripted MCP clients and two computer seats through two full 3v3 matches with zero desync (`redteam/evidence/sim_20261128/records/live/combos_llm/A_2v2_2web_2agent/`, `redteam/evidence/sim_20261128/records/phone/`, `redteam/evidence/v4_live_phone_mcp_20261126.txt`).
 
 ---
 
@@ -32,7 +33,7 @@ flowchart TB
   subgraph Clients["Players & Agents"]
     PH["Phone Browser (PWA, landscape)"]
     PC["Desktop Browser"]
-    AG["External AI Agent (Kiro / Claude / MCP client)"]
+    AG["External AI Agent (Kiro / AI agent / MCP client)"]
   end
 
   subgraph Edge["Single Container (Docker / Coolify) — nginx :80"]
@@ -122,12 +123,12 @@ flowchart LR
 |---|---|---|
 | **Specs** | 32 spec folders (91 files) with `requirements.md`, `design.md`, and `tasks.md` covering physics PBT, shared constants, MCP standard, team battle, balance sim, i18n, and UI polish | `.kiro/specs/` |
 | **Steering** | 11 steering docs defining product scope, architecture, coding rules, single-writer constraints (`index.html`), art pipeline, and UI aesthetics | `.kiro/steering/` |
-| **Hooks** | 7 `PostFileSave` hooks automating engine tests, constants sync, preload block freshness (176 recorded save runs), picture orientation freeze, and ledger checks | `.kiro/hooks/` |
-| **Custom Agents** | 8 scoped agents (`builder`, `tester`, `researcher`, `rules-reviewer`, `asset-inventory`, `daily-logger`, `committer`, `pk-player`); `pk-player` is restricted to public MCP tools | `.kiro/agents/` |
-| **Kiro Power & Skill** | Custom Kiro Power (`pumpkin-killer-seat`) bundling an MCP server config and the **`play` skill** (`.kiro/powers/pumpkin-killer-seat/skills/play/SKILL.md`) for fair agent seat play | `.kiro/powers/pumpkin-killer-seat/` |
+| **Hooks** | 7 `PostFileSave` hooks automating engine tests, constants sync, preload block freshness, picture orientation freeze, and ledger checks; the hook log records 500 runs across three hooks: the preload check ran on 176 saves of `index.html` and flagged a stale picture list on 26, and the constants check failed 9 times when new shared constants had not been carried through (`docs/kiro_evidence/raw/hook_runs.log.txt`) | `.kiro/hooks/` |
+| **Custom Agents** | 8 scoped agents (`builder`, `tester`, `researcher`, `rules-reviewer`, `asset-inventory`, `daily-logger`, `committer`, `pk-player`); `pk-player` is restricted to public MCP tools and won a full match in Kiro CLI with only those tools (round 19; 49 actions accepted, 16 stale-round submissions refused; `docs/kiro_evidence/raw/mcp_pk_player_match.jsonl`) | `.kiro/agents/` |
+| **Kiro Power & Skill** | Custom Kiro Power (`pumpkin-killer-seat`) bundling an MCP server config and the **`play` skill** (`.kiro/powers/pumpkin-killer-seat/skills/play/SKILL.md`) for fair agent seat play; installs with `kiro-cli powers install` (`docs/kiro_evidence/raw/powers_install_20261115.txt`) | `.kiro/powers/pumpkin-killer-seat/` |
 | **MCP Integration** | Workspace MCP configuration connecting Kiro directly to the game's stdio MCP server | `.kiro/settings/mcp.json` |
 | **Property-Based Testing** | 6 seeded property suites checking non-negative damage, determinism, round hashes, weather bounds, flight termination, and hero balance bands (every hero's average win rate between 8 and 80 percent); Task 179 surfaced 4 failures (2 code/model defects in timeline ordering and simulator balance, plus 2 flawed test assumptions on rounded-hash and fence flight; `docs/kiro_179_result.md`), all fixed in Task 181 (`docs/kiro_181_result.md`) | `scripts/test_properties.js` |
-| **Kiro Surfaces** | **Kiro CLI** (`kiro-cli chat` via `scripts/kiro_route.py` and ACP via `scripts/kiro_acp_route.py`) wrote the Python engine, initial relay, MCP server, and early tests; **Kiro IDE** ran a save-triggered hook; **Kiro Crew 0.12.2** ran a read-only doc audit (`docs/crew_audit_usage_doc_result.md`) | `scripts/kiro_route.py`, `scripts/kiro_acp_route.py` |
+| **Kiro Surfaces** | **Kiro CLI** (`kiro-cli chat` via `scripts/kiro_route.py` and ACP via `scripts/kiro_acp_route.py`) wrote the Python engine, initial relay, MCP server, and early tests, and in a live 2v2 shown in the demo video a Kiro CLI agent plays the whole white team over MCP; **Kiro IDE** wrote the ultimates spec (`.kiro/specs/ultimates-v2/`) from the design notes and the page code, and ran a save-triggered hook; **Kiro Crew 0.12.2** ran a read-only doc audit (`docs/crew_audit_usage_doc_result.md`) | `scripts/kiro_route.py`, `scripts/kiro_acp_route.py` |
 
 Additional AI coding assistants handled later page wiring, team-battle integration, lobby AI fill, hosted MCP, `PageJudgeRelay`, and red-team fixes under the owner's direction; the owner decided every game rule and public text. Kiro results were independently re-run before acceptance (`docs/kiro_verified.json` records 38 audited verdicts across 109 result reports). External adversarial review by GLM-5.3 and DeepSeek V4 Pro (Nebius Token Factory API) tested 45 break-it cases (0 breaks) and surfaced 9 findings verified and fixed with tests ([`docs/llm/llm_findings_verdict_20261126.md`](docs/llm/llm_findings_verdict_20261126.md)).
 
