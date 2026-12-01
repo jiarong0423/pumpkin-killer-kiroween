@@ -8,7 +8,7 @@ recorded use from configuration that has no recorded run.
 The inventory below was first measured on 2026-11-16 (`333` commits, `103` test files). Between 2026-11-17 and 2026-11-26 the repository grew to **528+ non-merge commits** and **206 `test_*` scripts** (`108 JS + 1 MJS + 97 Python` plus `sim_team_headless.py`; 219 on 2026-11-29, current results in `JUDGES.md`), adding 1v1/2v2/3v3 team battles, Streamable HTTP `/mcp` (`scripts/pk_mcp_http.py`), the Play with Friends lobby (`js/lobby_model.js`, `R1–R14`, `F1–F12`), `PageJudgeRelay` (`scripts/page_judge_seat.js` + Node.js VM running `index.html`), and 3-round adversarial red-team testing (`scripts/redteam_probes/`):
 
 - **MCP tools (11 total):** 7 game tools (`get_public_state`, `get_roster`, `get_history`, `submit_action`, `end_turn`, `set_notes`, `get_notes`) and 4 room tools (`join_room` with `invite=` / `claim=`, `lock_hero`, `leave_room`, `wait_for_turn`), exposed over both stdio and Streamable HTTP `/mcp`. With Node.js inside `deploy/Dockerfile.coolify`, invited room agents judge turns on the real `index.html` page (`PageJudgeRelay`; the only path since 2026-11-27, `PK_MCP_PAGE_JUDGE=on`). Record of 2026-11-26, when the setting was still `auto` (current test numbers are in `JUDGES.md`): verified locally across 2 consecutive mixed 3v3 matches (`0 out_of_sync`, `14/14` unit tests OK) alongside `193 PASS / 13 SKIP` batch + `13/13` socket suites; the live hosted V4 end-to-end verification was still to follow at that date.
-- **Role & external-model disclosure:** Kiro (CLI, ACP, IDE, Crew, 32 Specs, 11 Steering docs, 7 `PostFileSave` hooks, 8 custom agents, and the `pumpkin-killer-seat` Power) built the core Python engine, determinism/golden vectors, initial WebSocket relay, MCP stdio server, and foundational tests. Subsequent lobby/UI integration, red-team fixes, and verification were completed by the main-line AI coding assistants under the owner's direction using spec-first and failing-test-first discipline (lowering Kiro's raw commit share as integration work accumulated). In `LLM-REVIEW-1` (`4ca44af9`), external models **GLM-5.3** and **DeepSeek V4 Pro** (via Nebius Token Factory API) generated 45 adversarial relay cases (0 breaks) and surfaced 9 findings verified and fixed with tests (`docs/llm/llm_findings_verdict_20261126.md`).
+- **Role & external-model disclosure:** Kiro (CLI, ACP, IDE, Crew, 32 Specs, 11 Steering docs, 7 `PostFileSave` hooks, 8 custom agents, and the `pumpkin-killer-seat` Power) built the core Python engine, determinism/golden vectors, initial WebSocket relay, MCP stdio server, and foundational tests. Subsequent lobby/UI integration, red-team fixes, and verification were completed by the main-line AI coding assistants under the owner's direction using spec-first and failing-test-first discipline (lowering Kiro's raw commit share as integration work accumulated). In `LLM-REVIEW-1` (`4ca44af9`), two external adversarial AI reviewers generated 45 relay test cases (0 breaks) and surfaced 9 findings verified and fixed with tests (`docs/llm/llm_findings_verdict_20261126.md`).
 
 ## Kiro interfaces
 
@@ -69,11 +69,12 @@ throw history, and won in round 19. The server held it to the rules: 49 actions
 accepted, 16 stale-round submissions refused, and the transcript carries no match
 seed or opponent aim (`docs/kiro_evidence/raw/mcp_pk_player_match.jsonl`; the
 task 162 result file in `docs/` records the command and the checks).
-The route log of task 162 records `result ok (exit 0)` and then an error that the
-expected result file is missing. That is by design: `pk-player` has no file tools,
-so it cannot write a result file, and the main line wrote the result file from the
-match record. `docs/kiro_verified.json` has no row for task 162. Definitions alone
-do not prove runs for the other agents.
+The route log of task 162 records a 13-second router attempt (`scripts/kiro_route.py`,
+which does not pass `--trust-all-tools`) that ended in error (`every model in route 'gpt' failed`)
+when no result file was produced. The completed match was then run directly via
+`kiro-cli chat --agent pk-player --trust-all-tools` (recorded in `docs/kiro_162_result_gpt-5.6-terra.md`),
+and the main line wrote the result file from the match transcript. `docs/kiro_verified.json`
+has no row for task 162. Definitions alone do not prove runs for the other agents.
 
 ## Hooks
 
@@ -104,7 +105,7 @@ All current hooks use `PostFileSave` and are configured in `.kiro/hooks/`.
 `.kiro/settings/mcp.json` configures the white seat. The `pk-player` agent and
 `.kiro/powers/pumpkin-killer-seat/` (`mcp.json` and `skills/play/SKILL.md`) restrict a match player to the
 public game view. The recorded IDE MCP attempt failed, while the main-line
-verified player record above proves one CLI-routed match.
+verified player record above proves one Kiro CLI match.
 
 ## Seeded properties, golden vectors, and balance
 
@@ -148,7 +149,7 @@ pipeline. A Kiro result is a report, not main-line verification.
 
 ## Share of the work (a rough measurement, 2026-11-16)
 
-Method: `git log --no-merges --numstat` over 320 commits; lines added in code and documents (generated files, fonts, goldens, baselines and binaries excluded). A commit counts as Kiro-sourced when its message names a Kiro task. Result: 103 of 320 commits and 53,586 of 89,000 added lines (60 percent) are Kiro-sourced; the rest is main-line integration, verification, fixes and the owner's decisions. Limits: git has one author, so authorship cannot be read from history; Kiro output that the main line committed inside a general commit counts as main line; Kiro tasks 191 to 197 were not committed yet when this was measured. 35 Kiro tasks are marked verified in `docs/kiro_verified.json`. The Kiro work ran through Kiro CLI (`scripts/kiro_route.py`, `kiro-cli chat --agent-engine v3 --no-interactive`) with custom agents; the share is re-measured with the same command before submission.
+Method: `git log --no-merges --numstat` over 320 commits; lines added in code and documents (generated files, fonts, goldens, baselines and binaries excluded). A commit counts as Kiro-sourced when its message names a Kiro task. Result: 103 of 320 commits and 53,586 of 89,000 added lines (60 percent) are Kiro-sourced; the rest is main-line integration, verification, fixes and the owner's decisions. Limits: git has one author, so authorship cannot be read from history; Kiro output that the main line committed inside a general commit counts as main line; Kiro tasks 191 to 197 were not committed yet when this was measured. `docs/kiro_verified.json` records 38 audited Kiro task verdicts (12 verified, 22 partly verified, 3 read-only, 1 not checked); the remaining tasks do not have individual rows in that ledger. The Kiro work ran through Kiro CLI (`scripts/kiro_route.py`, `kiro-cli chat --agent-engine v3 --no-interactive`) with custom agents; the share is re-measured with the same command before submission.
 
 ### Full inventory (counted from the files and git, 2026-11-16 evening)
 

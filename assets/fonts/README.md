@@ -7,9 +7,9 @@ Built with fontTools 4.51.0, output format `woff2`.
 | File | What it is | Source | License file |
 |---|---|---|---|
 | `CinzelDecorative-Bold.ttf` | Cinzel Decorative Bold, UNMODIFIED copy (reserved font name `Cinzel`) | https://github.com/google/fonts/tree/main/ofl/cinzeldecorative | `OFL-CinzelDecorative.txt` |
-| `pk-body-400.woff2` | Noto Sans TC, weight 400, subset, renamed `PK Body` | https://github.com/google/fonts/tree/main/ofl/notosanstc | `OFL-NotoSansTC.txt` |
-| `pk-body-700.woff2` | Noto Sans TC, weight 700, subset, renamed `PK Body` | https://github.com/google/fonts/tree/main/ofl/notosanstc | `OFL-NotoSansTC.txt` |
-| `pk-display-cjk-900.woff2` | Noto Serif TC, weight 900, subset, renamed `PK Display CJK` | https://github.com/google/fonts/tree/main/ofl/notoseriftc | `OFL-NotoSerifTC.txt` |
+| `pk-body-400-v2.woff2` | Noto Sans TC, weight 400, subset, renamed `PK Body` | https://github.com/google/fonts/tree/main/ofl/notosanstc | `OFL-NotoSansTC.txt` |
+| `pk-body-700-v2.woff2` | Noto Sans TC, weight 700, subset, renamed `PK Body` | https://github.com/google/fonts/tree/main/ofl/notosanstc | `OFL-NotoSansTC.txt` |
+| `pk-display-cjk-900-v2.woff2` | Noto Serif TC, weight 900, subset, renamed `PK Display CJK` | https://github.com/google/fonts/tree/main/ofl/notoseriftc | `OFL-NotoSerifTC.txt` |
 
 All three fonts are licensed under the SIL Open Font License 1.1. Each license file sits next to the fonts.
 Modified files (the three subsets) carry our own family names and keep the original copyright and license
@@ -32,9 +32,9 @@ Characters that a source font does not contain are listed per font in `build_inf
 | File | Bytes | SHA-256 |
 |---|---|---|
 | `CinzelDecorative-Bold.ttf` | 62300 (60.8 KB) | `e854e68a388aa50d742a4415c1ae5c17a617ef7956c95a70021d0a4a44f20518` |
-| `pk-body-400.woff2` | 335264 (327.4 KB) | `33ec962b0da59e6338529228fe32e51ba9bd5870e4f2ecfd9fe989579b32f258` |
-| `pk-body-700.woff2` | 342900 (334.9 KB) | `e5cf54a5862929ef813e34a62cd83d89465a130841176d7e6dc17b682637e9ec` |
-| `pk-display-cjk-900.woff2` | 431536 (421.4 KB) | `a550ef7f918d845b0c5bcd998d19b5b0c86274c4b99fb21da3e8ca43dfe576d8` |
+| `pk-body-400-v2.woff2` | 335264 (327.4 KB) | `33ec962b0da59e6338529228fe32e51ba9bd5870e4f2ecfd9fe989579b32f258` |
+| `pk-body-700-v2.woff2` | 342900 (334.9 KB) | `e5cf54a5862929ef813e34a62cd83d89465a130841176d7e6dc17b682637e9ec` |
+| `pk-display-cjk-900-v2.woff2` | 431536 (421.4 KB) | `a550ef7f918d845b0c5bcd998d19b5b0c86274c4b99fb21da3e8ca43dfe576d8` |
 
 Total: 1172000 bytes (1.12 MB).
 

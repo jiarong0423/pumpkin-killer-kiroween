@@ -12,7 +12,7 @@ function fetchPreferWebp(request) {
   if (!alt || !accepts) return fetch(request);
   return fetch(alt).then((response) => (response.ok ? response : fetch(request))).catch(() => fetch(request));
 }
-const CACHE_NAME = "pk-b83f20a689";
+const CACHE_NAME = "pk-c1ad917c24";
 const PRECACHE_URLS = [
 // PWA-PRECACHE-BEGIN
   "index.html",
@@ -72,9 +72,9 @@ const PRECACHE_URLS = [
   "shared/team_tuning.json",
   "shared/team_tuning_vectors.json",
   "shared/weather_golden.json",
-  "assets/fonts/pk-body-400.woff2",
-  "assets/fonts/pk-body-700.woff2",
-  "assets/fonts/pk-display-cjk-900.woff2",
+  "assets/fonts/pk-body-400-v2.woff2",
+  "assets/fonts/pk-body-700-v2.woff2",
+  "assets/fonts/pk-display-cjk-900-v2.woff2",
   "assets/i18n/en.json",
   "assets/i18n/zh-TW.json",
   "relay-config.js",

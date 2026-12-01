@@ -424,7 +424,7 @@ class TestBuiltFontContents(unittest.TestCase):
 
     def test_noto_files_are_static_renamed_and_weighted(self):
         from fontTools.ttLib import TTFont
-        want_weight = {"pk-body-400": 400, "pk-body-700": 700, "pk-display-cjk-900": 900}
+        want_weight = {"pk-body-400-v2": 400, "pk-body-700-v2": 700, "pk-display-cjk-900-v2": 900}
         for _f, path in self.faces:
             if not path or source_key_for(path) == "cinzel":
                 continue

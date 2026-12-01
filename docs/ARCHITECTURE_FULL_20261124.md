@@ -35,7 +35,7 @@ flowchart TB
   subgraph Clients["Players"]
     PH["Phone browser"]
     PC["Computer browser"]
-    AG["MCP client: Claude Code, Kiro, any MCP agent"]
+    AG["MCP client: Kiro or any MCP AI agent"]
     CS["Computer seat: headless Chrome + hybrid_seat_headless.js (local only)"]
   end
 
@@ -116,7 +116,7 @@ sequenceDiagram
 
 - **Invite**: the lobby shows the 6-char code, shareable link, and QR code. Standard lobby links carry `room=CODE&team=N&lobby=1` (legacy `?room=CODE` links keep the legacy panel). An invited MCP agent receives a one-use ticket `?room=CODE&team=N&lobby=1&invite=<ticket>`.
 - **Started room**: a new red or white seat in a room whose match has started is refused with `room_started` (2026-11-24, `scripts/test_relay_late_join.py`, `scripts/test_late_join_page.js`); before that fix the seat was created and the page stayed silent. Spectators and a `resume` of an existing seat are unchanged.
-- **Reconnect**: each seat has a secret `seat_token`. A dropped connection is held for 60 seconds and `resume` replays the missed numbered messages. After 60 seconds the seat is removed and the other seats are told.
+- **Reconnect**: each seat has a secret `seat_token`. A dropped connection is held for 120 seconds (`PK_RELAY_SEAT_GRACE_SECONDS`, default 120 in `scripts/pk_relay.py`) and `resume` replays the missed numbered messages. After 120 seconds the seat is removed and the other seats are told. Unstarted lobbies close after 900 seconds (`PK_RELAY_LOBBY_MAX_SECONDS`), and idle rooms are reclaimed after 1800 seconds (`PK_RELAY_ROOM_IDLE_SECONDS`).
 - **Seat leaves**: a seat that leaves a started match makes its team lose (a decision the owner may overturn). A seat whose units are all dead is ignored (red-team R2A-F1).
 
 ## 3. Why the relay is thin: determinism and fairness
@@ -171,7 +171,7 @@ flowchart TB
   DEC -- "agent" --> AGT["join_room(..., claim=1..units) claims 1 or more open units on a team"]
   CPU --> REL["placeholders released, match starts"]
   AGT --> REL
-  HOLD -- "failure" --> KEEP["placeholders kept; they expire after the 60 s grace and the room starts without a fill, and the log says so"]
+  HOLD -- "failure" --> KEEP["placeholders kept; they expire after the 120 s grace and the room starts without a fill, and the log says so"]
 ```
 
 State (updated 2026-11-26): works both directly in the full-screen **Lobby** (**Computer fills open places** checkbox `#lobby-allow-ai`, filling open spots in the host's browser on **Start** at zero server cost) and from a terminal (`python3 -B scripts/fill_room.py`, `scripts/run_slot_room.py`). External MCP agents can join via `invite=` + `lock_hero` or `claim=1..units`. Design choices are in `docs/ADR_unit_slot_fill_20261124.md`.
@@ -214,12 +214,12 @@ flowchart TB
 | CLI | Yes, the main route | `scripts/kiro_route.py`; 195 task briefs `docs/kiro_task_*.md`; 109 result files `docs/kiro_*_result*.md` |
 | Specs | Yes | 32 folders in `.kiro/specs/` (requirements, design, tasks) |
 | Steering | Yes | 11 files in `.kiro/steering/` (for example `structure.md` makes `index.html` a one-writer file) |
-| Custom agents | Defined, one recorded run | 8 files in `.kiro/agents/`; `pk-player` played one recorded match through the public tools (`docs/kiro_162_result_gpt-5.6-terra.md`, not counted as verified); the other agents have definitions only |
-| Hooks | Yes | 7 files in `.kiro/hooks/`; `docs/kiro_evidence/raw/hook_runs.log` (git-ignored, so not in a public tree) held 176 save entries on 2026-11-16 |
-| MCP | Yes | `.kiro/settings/mcp.json`; `scripts/mcp_stdio_server.py`; one CLI-routed match; the IDE attempt failed |
+| Custom agents | Defined, one recorded match | 8 files in `.kiro/agents/`; `pk-player` won one recorded match via direct `kiro-cli chat --trust-all-tools` (`docs/kiro_162_result_gpt-5.6-terra.md`; `docs/kiro_verified.json` has no row for task 162); the other agents have definitions only |
+| Hooks | Yes | 7 files in `.kiro/hooks/`; `docs/kiro_evidence/raw/hook_runs.log.txt` (published) records 500 hook runs across three hooks (including 176 preload-check saves) |
+| MCP | Yes | `.kiro/settings/mcp.json`; `scripts/mcp_stdio_server.py`; one direct Kiro CLI match; the IDE attempt failed |
 | Property-based testing | Yes | `scripts/test_properties.js`: six seeded properties; task 179 recorded four failures and task 181 corrected them |
-| Powers | One written, not installed | `.kiro/powers/pumpkin-killer-seat/` |
-| IDE | Once | one save-triggered hook run, `docs/kiro_evidence/raw/ide_hook_run_20261115.txt` |
+| Powers | Written & installable | `.kiro/powers/pumpkin-killer-seat/` (installs with `kiro-cli powers install`, `docs/kiro_evidence/raw/powers_install_20261115.txt`) |
+| IDE | Yes | Wrote `.kiro/specs/ultimates-v2/` (requirements, design, tasks) and ran a save-triggered hook (`docs/kiro_evidence/raw/ide_hook_run_20261115.txt`) |
 | Crew (ACP) | Once, read-only audit | `docs/crew_audit_usage_doc_result.md` |
 | Web | No | no record |
 
@@ -231,9 +231,8 @@ flowchart TB
 ### 7.4 Who did what
 
 - Kiro (CLI, ACP, Crew): task briefs, specs, scripts, tests, the Python engine, the relay and MCP server, result reports. On 2026-11-16, 109 of 333 development commits named a Kiro task (method in `docs/KIRO_USAGE_20261116.md`). Since 11-16, the development repo grew to 514+ commits (115 naming Kiro) as later work (team battles, lobby AI fill, partial-unit MCP `claim`, hosted MCP, red-team fixes, phone layout) was completed by the owner with additional assistants. Note: the public release repository is a privacy-cleaned single-commit snapshot, so all published task briefs and result files are preserved directly in `docs/` and `.kiro/`.
-- A second AI coding assistant (Claude Code) under the owner's direction: page wiring, integration, independent verification, fixes.
-- Gemini: the hosted MCP server and several red-team fixes on 2026-11-24, re-run by the main line.
-- The owner: every rule, every public text, the art pipeline (Qwen-Image-Edit on Colab) and the decisions recorded in `(not published)`.
+- Additional AI coding assistants under the owner's direction: page wiring, hosted MCP server, integration, independent verification, and red-team fixes.
+- The owner: every rule, every public text, the art pipeline (disclosed in `docs/ASSET_PROVENANCE.md`) and the decisions recorded in `(not published)`.
 
 Rule that kept this honest: **a Kiro result is a report, not verification.** The main line re-runs the tests; `docs/kiro_verified.json` lists only tasks with a recorded verdict.
 

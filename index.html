@@ -2860,7 +2860,7 @@
     const imgList = {
       bg: "assets/env/bg_graveyard.png",
       ground: "assets/env/ground_strip.png",
-      proj_spear: "assets/weapons/proj_spear_colab.png",   // generated on Colab (Qwen-Image-Edit), magenta-keyed
+      proj_spear: "assets/weapons/proj_spear_colab.png",   // AI-generated art (Colab), magenta-keyed
       proj_pumpkin: "assets/env/proj_pumpkin.png",
       proj_dagger: "assets/env/proj_dagger.png",
       ui_banner_l: "assets/ui/ui_top_banner_left.png", ui_banner_c: "assets/ui/ui_top_banner_centre.png", ui_banner_r: "assets/ui/ui_top_banner_right.png",   // top HUD banner (Colab art, owner 2026-11-09: follow the concept mockup, no HP bar)
@@ -2889,7 +2889,7 @@
       unit_bride: "assets/poses/bride_idle1.png",         // 1024 canvas version of the idle art (the cropped unit_bride_idle.png would scale wrongly)
       unit_hunchback: "assets/poses/hunchback_idle1.png",
       proj_soundwave: "assets/fx/sprites/fx_sonic_ring.png",   // the bride's wave: rings drawn from this picture
-      fx_cross_silver: "assets/fx/sprites/fx_cross_silver.png",   // the nun's thrown silver cross (owner 2026-11-18: made with Gemini, background removed by the main line); the code-drawn cross is the fallback
+      fx_cross_silver: "assets/fx/sprites/fx_cross_silver.png",   // the nun's thrown silver cross (owner 2026-11-18: AI-generated art, background removed by the main line); the code-drawn cross is the fallback
       kn_glow: "assets/fx/kenney/circle_05.png", kn_ring: "assets/fx/kenney/circle_03.png", kn_halo: "assets/fx/kenney/light_01.png", kn_star: "assets/fx/kenney/star_06.png", kn_twirl2: "assets/fx/kenney/twirl_02.png", kn_twirl3: "assets/fx/kenney/twirl_03.png",   // Kenney Particle Pack 1.1, CC0 (assets/fx/kenney/License.txt): white pictures, tinted per role at draw time
       aim_pointer: "assets/ui/aim_pointer.svg",   // the aim arrow: six red neon chevrons, 480 x 96, pointing right, tail at (24, 48) (scripts/make_aim_pointer.py)
       proj_axe: "assets/fx/sprites/fx_axe_thrown.png",         // the hunchback's giant axe, spun in flight
@@ -6834,7 +6834,7 @@
           const sz = (18 + ph * 30) * (0.9 + steps * 0.2), al0 = Math.max(0, Math.min(1, (1 - ph) * 1.4)) * 0.95;   // bigger puffs, bigger again with the strength (owner: make the wind more obvious)
           const al = al0 * (Math.abs(wx - cx) < CW / 2 + 10 ? 0.1 : 1);                // the wisps fade out while they pass over the sign board so its text stays readable
           const len = 22 + steps * 12;                                            // streak length grows with the strength
-          // the gust is the designed picture (Qwen, fx_wind_swirl.png), drawn once per wisp and always flowing right (owner 2026-11-10: 'the wind I just designed did not come in'); the old code-drawn strokes are only the fallback while the picture is missing
+          // the gust is the designed picture (AI-generated art, fx_wind_swirl.png), drawn once per wisp and always flowing right (owner 2026-11-10: 'the wind I just designed did not come in'); the old code-drawn strokes are only the fallback while the picture is missing
           const swi = images.wind_swirl;
           if (swi && swi.complete && swi.naturalWidth > 0) {
             const gw = (60 + steps * 26) * (0.6 + ph * 0.6), gh2 = gw * swi.naturalHeight / swi.naturalWidth;

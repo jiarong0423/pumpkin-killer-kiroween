@@ -15,9 +15,9 @@ WORKER = ROOT / "sw.js"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 CACHE_NAME_PATTERN = re.compile(r'^const CACHE_NAME = "([^"]+)";$', re.MULTILINE)
 EXPECTED_FONTS = {
-    "assets/fonts/pk-body-400.woff2",
-    "assets/fonts/pk-body-700.woff2",
-    "assets/fonts/pk-display-cjk-900.woff2",
+    "assets/fonts/pk-body-400-v2.woff2",
+    "assets/fonts/pk-body-700-v2.woff2",
+    "assets/fonts/pk-display-cjk-900-v2.woff2",
 }
 
 

@@ -74,8 +74,8 @@ Sounds that no file covers (`charge`, `flight_shuriken`) are synthesised in code
 | File | Font | Licence file |
 |---|---|---|
 | `assets/fonts/CinzelDecorative-Bold.ttf` | Cinzel Decorative Bold, unmodified | `assets/fonts/OFL-CinzelDecorative.txt` |
-| `assets/fonts/pk-body-400.woff2`, `assets/fonts/pk-body-700.woff2` | Noto Sans TC, subset and renamed "PK Body" | `assets/fonts/OFL-NotoSansTC.txt` |
-| `assets/fonts/pk-display-cjk-900.woff2` | Noto Serif TC, subset and renamed "PK Display CJK" | `assets/fonts/OFL-NotoSerifTC.txt` |
+| `assets/fonts/pk-body-400-v2.woff2`, `assets/fonts/pk-body-700-v2.woff2` | Noto Sans TC, subset and renamed "PK Body" | `assets/fonts/OFL-NotoSansTC.txt` |
+| `assets/fonts/pk-display-cjk-900-v2.woff2` | Noto Serif TC, subset and renamed "PK Display CJK" | `assets/fonts/OFL-NotoSerifTC.txt` |
 
 Sources and sizes are in `assets/fonts/README.md`. The subsets are built by `scripts/build_fonts.py`.
 

@@ -53,11 +53,11 @@ SOURCES = {
 # Faces built from a variable font: stem, source key, weight, name table values.
 # Name table: family (ID 1), style (ID 2, RIBBI only), full name (ID 4), PostScript name (ID 6).
 FACES = [
-    {"stem": "pk-body-400", "source": "sans", "wght": 400,
+    {"stem": "pk-body-400-v2", "source": "sans", "wght": 400,
      "family": "PK Body", "style": "Regular", "full": "PK Body Regular", "ps": "PKBody-Regular"},
-    {"stem": "pk-body-700", "source": "sans", "wght": 700,
+    {"stem": "pk-body-700-v2", "source": "sans", "wght": 700,
      "family": "PK Body", "style": "Bold", "full": "PK Body Bold", "ps": "PKBody-Bold"},
-    {"stem": "pk-display-cjk-900", "source": "serif", "wght": 900,
+    {"stem": "pk-display-cjk-900-v2", "source": "serif", "wght": 900,
      "family": "PK Display CJK", "style": "Regular", "full": "PK Display CJK Black", "ps": "PKDisplayCJK-Black"},
 ]
 
