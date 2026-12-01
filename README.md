@@ -70,9 +70,9 @@ Full architecture diagrams, match sequence flows, deployment details, and known 
 | Layer | Technology | Details |
 |---|---|---|
 | **Game Client** | Vanilla HTML5 Canvas, ES JavaScript, CSS3, PWA | Zero frontend framework; `1920x1080` canvas with fixed `1/60 s` physics, offline cache (`sw.js`, `manifest.webmanifest`), QR invites (`js/qr_code.js`), i18n (`js/i18n.js`). |
-| **Backend & Relay** | Python 3.12, `websockets==15.0.1` | Minimal runtime footprint (`requirements.txt`); in-memory WebSocket relay (`scripts/pk_relay.py`) with 6-char room codes, invite tickets, reconnect grace, and rate/size guards. |
+| **Backend & Relay** | Python 3.12, `websockets==15.0.1` | Minimal runtime footprint (`requirements.txt`); in-memory WebSocket relay (`scripts/pk_relay.py`) with 6-char room codes, invite tickets, 120 s reconnect grace, 900 s unstarted-lobby cap, 1800 s idle-room reclaim, and rate/size guards. |
 | **AI Agent Interface** | Model Context Protocol (MCP) — stdio & Streamable HTTP | **11 tools** (7 game + 4 room: `join_room`, `lock_hero`, `leave_room`, `wait_for_turn`) via `scripts/mcp_stdio_server.py`, `scripts/pk_mcp_http.py`, and **`PageJudgeRelay`** (`scripts/page_judge_seat.js` running real `index.html` in Node.js); strict public-information isolation (`public_throw()`). |
-| **Cross-Runtime Determinism** | Shared JSON + Node.js (22 or newer; the tests here ran on 26.13) & Python parity | Shared constants, hit masks, and golden vectors (`shared/*.json`) verified identically in JS (`js/determinism.js`) and Python (`scripts/determinism_py.py`), checked live via `round_hash`. |
+| **Cross-Runtime Determinism** | Shared JSON + Node.js (tests ran on 26.13) & Python parity | Shared constants, hit masks, and golden vectors (`shared/*.json`) verified identically in JS (`js/determinism.js`) and Python (`scripts/determinism_py.py`), checked live via `round_hash`. |
 | **Testing & Simulation** | Node.js, Python `unittest`, Headless Chrome | **220 `test_*` scripts** (`112 JS + 1 MJS + 107 Python`) + `sim_team_headless.py`, seeded property-based tests (`scripts/test_properties.js`). |
 | **Deployment** | Docker (`python:3.12-alpine` + `nginx` + `nodejs`), Coolify | Single-container image (`deploy/Dockerfile.coolify`); Nginx on port 80 proxies loopback-only Python/Node services with container healthchecks. |
 
