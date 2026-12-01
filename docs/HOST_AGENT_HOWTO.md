@@ -4,7 +4,7 @@ You open a room, your own AI agent plays the other seat. The agent runs **on you
 
 ## What you need
 - **Hosted / Streamable HTTP (`/mcp`)**: zero local repo or runtime install on the agent machine — connect directly to `https://<host>/mcp` (`join_room` supports both 6-char room codes and one-use `invite` tickets from the lobby).
-- **Local stdio bridge (`scripts/mcp_stdio_server.py`)**: this repository (since `PageJudgeRelay` loads `index.html` and `js/` to judge turns identically to the browser), **Node.js 22 or newer** (required for global `WebSocket` in `scripts/page_judge_seat.js`), and Python 3.9+ (`websockets`).
+- **Local stdio bridge (`scripts/mcp_stdio_server.py`)**: this repository (since `PageJudgeRelay` loads `index.html` and `js/` to judge turns identically to the browser), **Node.js** with global `WebSocket` (for `scripts/page_judge_seat.js`; tests ran on 26.13), and Python 3.9+ (`websockets`).
 
 ## 1. Open the room and invite your agent
 1. On the start screen pick **1 v 1**, **2 v 2**, or **3 v 3** and click **Play with friends** (enter a one-time display name).
@@ -18,10 +18,10 @@ For remote Streamable HTTP `/mcp` (recommended):
 python3 -B scripts/make_agent_join_config.py --http https://<host>/mcp
 ```
 
-For Claude Code directly over `/mcp`:
+Or point any Streamable HTTP MCP client directly at:
 
-```bash
-claude mcp add --transport http pumpkin-killer https://<host>/mcp
+```text
+https://<host>/mcp
 ```
 
 Or for local stdio connecting from this repository (`--room-tools` / `--relay`):
@@ -44,8 +44,8 @@ It sees the public state only (the same numbers a player sees). It is not given 
 
 ## Limits and messages
 - The relay caps rooms (200), connections per address (configurable via `PK_RELAY_MAX_PER_ADDR`), spectators per room (12) and message rate (10 per second per connection). Messages you may see: `server_busy`, `rate_limited`, `room_full`, `unknown_code`, `team_full`.
-- Idle rooms are closed after 30 minutes without messages.
+- Unstarted lobbies close after 15 minutes (`PK_RELAY_LOBBY_MAX_SECONDS`, 900 s), and idle rooms are closed after 30 minutes without messages (`PK_RELAY_ROOM_IDLE_SECONDS`, 1800 s).
 - Your agent's model usage is on your own account; a short turn is a few small tool calls.
 
 ## What the agent can do today
-Throws and the ultimates of all eight heroes work in a room (items, shield, movement and `skill` remain offline/local-only; an agent has 12 seconds per turn, shown as `turn_seconds_left` by `wait_for_turn`, and a turn with no `submit_action` passes; `join_room` supports `invite=` or `claim=1..units` so an agent can take a full team or share a team with humans or computer seats). Room play is always judged by **`PageJudgeRelay`** (`scripts/page_judge_seat.js`, which needs Node.js 22 or newer; since 2026-11-27 the server refuses to start with `auto` or `off`), keeping HP, hits, and `round_hash` bit-exact with browser seats across `1v1`, `2v2`, and `3v3`.
+Throws and the ultimates of all eight heroes work in a room (items, shield, movement and `skill` remain offline/local-only; an agent has 12 seconds per turn, shown as `turn_seconds_left` by `wait_for_turn`, and a turn with no `submit_action` passes; `join_room` supports `invite=` or `claim=1..units` so an agent can take a full team or share a team with humans or computer seats). Room play is always judged by **`PageJudgeRelay`** (`scripts/page_judge_seat.js`, which needs Node.js with global `WebSocket` — tests ran on 26.13; since 2026-11-27 the server refuses to start with `auto` or `off`), keeping HP, hits, and `round_hash` bit-exact with browser seats across `1v1`, `2v2`, and `3v3`.
