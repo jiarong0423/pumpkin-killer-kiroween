@@ -65,7 +65,9 @@ team-plan, progress, art-pipeline, and UI-aesthetics instructions. For example,
 Their JSON files specify roles and permissions. `pk-player` is a restricted
 MCP-only player, and it won a full match: `pk-player` ran in Kiro CLI with only
 the game's MCP tools (no shell, no files, no web), read the public state and
-throw history, and won in round 19. The server held it to the rules: 49 actions
+throw history, and won in round 19 against the built-in computer opponent
+(`builtin:normal`; 4 v 4 on the Python rule engine, which had no ultimates or
+one-use skills at the time). The server held it to the rules: 49 actions
 accepted, 16 stale-round submissions refused, and the transcript carries no match
 seed or opponent aim (`docs/kiro_evidence/raw/mcp_pk_player_match.jsonl`; the
 task 162 result file in `docs/` records the command and the checks).

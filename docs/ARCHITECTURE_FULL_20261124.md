@@ -74,7 +74,7 @@ flowchart TB
 |---|---|---|---|
 | Game page | `index.html`, `js/`, `css/`, `shared/` | Whole game on a 1920x1080 canvas; fixed 1/60 s physics; full-screen Lobby (`js/lobby_model.js`) | built, tested, live |
 | Relay | `scripts/pk_relay.py` | Creates rooms with a random 6-character code, assigns seats and one-use invite tickets, sends the same seed, forwards only allowlisted actions (1 unit per team turn), checks size (16 KiB), rate (10 msgs/s), seat and phase | built, tested, live |
-| MCP stdio bridge | `scripts/mcp_stdio_server.py` | 7 game tools and 4 room tools (`join_room`, `lock_hero`, `leave_room`, `wait_for_turn`) + **`PageJudgeRelay`** (`scripts/page_judge_seat.js` running `index.html` on Node.js 22) | built, tested with real pages |
+| MCP stdio bridge | `scripts/mcp_stdio_server.py` | 7 game tools and 4 room tools (`join_room`, `lock_hero`, `leave_room`, `wait_for_turn`) + **`PageJudgeRelay`** (`scripts/page_judge_seat.js` running `index.html` on Node.js) | built, tested with real pages |
 | MCP over HTTP | `scripts/pk_mcp_http.py` | The same 11 tools + `PageJudgeRelay` at `/mcp` (`PK_MCP_PAGE_JUDGE=on`, the only path since 2026-11-27; `PK_MCP_MAX_PAGE_JUDGES=10`) for remote agents; Origin allowlist, locked to the local relay, per-client session cap | built, tested, live (`https://pumpkin.jace0423.com/mcp`) |
 | Computer seat | `scripts/hybrid_seat_core.js`, `scripts/fill_room.py`, `scripts/run_slot_room.py`, `scripts/host_room.py`, `#lobby-allow-ai` | With **Computer fills open places** ticked in the lobby, host **Start** fills open places in the host's browser (zero server cost); headless scripts also work from CLI | built, tested |
 | AI gateway | `scripts/pk_ai_gateway.py` | Optional text generation backend | built; copied into image |
@@ -158,7 +158,7 @@ flowchart LR
 - **Tools**: **11 MCP tools** = 7 game tools (`get_public_state`, `get_roster`, `get_history`, `submit_action`, `end_turn`, `set_notes`, `get_notes`) and **4 room tools** (`join_room`, `lock_hero`, `leave_room`, `wait_for_turn`). People open rooms; agents join by code or one-use invite ticket.
 - **Public view only**: an agent sees what a player sees. The seed, pending actions, Shield Wall hidden points, and opponent's aim are not in the view (`public_throw()` in `scripts/mcp_stdio_server.py`).
 - **Hosted limits**: the gateway reports the real client address to the relay only with a one-time random token (`PK_RELAY_GATEWAY_TOKEN`, made at container start), so the relay's per-address connection cap counts each remote client. Each client may hold 8 `/mcp` sessions (`PK_MCP_MAX_SESSIONS_PER_IP`); the ninth gets HTTP 429.
-- **Partial claim & `PageJudgeRelay`**: an agent can claim a whole team or a subset (`join_room(..., claim=1..units)`) or accept a single-slot invite (`invite=` + `lock_hero`). Connected rooms are judged by **`PageJudgeRelay`** (`PK_MCP_PAGE_JUDGE=on`, the only path since 2026-11-27; `scripts/page_judge_seat.js` on Node.js 22), running `index.html` cleanly in a separate VM (~65 MB RSS/process; capped at `PK_MCP_MAX_PAGE_JUDGES=10`).
+- **Partial claim & `PageJudgeRelay`**: an agent can claim a whole team or a subset (`join_room(..., claim=1..units)`) or accept a single-slot invite (`invite=` + `lock_hero`). Connected rooms are judged by **`PageJudgeRelay`** (`PK_MCP_PAGE_JUDGE=on`, the only path since 2026-11-27; `scripts/page_judge_seat.js` on Node.js), running `index.html` cleanly in a separate VM (~65 MB RSS/process; capped at `PK_MCP_MAX_PAGE_JUDGES=10`).
 - **Verified locally**: 2 consecutive mixed 3v3 matches (2 browsers + 2 HTTP `/mcp` `PageJudgeRelay` agents + AI fill) ran to completion with `0 out_of_sync` and rematch via `reset_lobby` (`(not published)`). Hosted V4 real-phone + `/mcp` match verification follows Coolify deploy.
 
 ## 5. Filling empty seats (unit slot fill)
@@ -188,7 +188,7 @@ flowchart LR
   MH --> RL
 ```
 
-`deploy/entrypoint.sh` starts the Python relay, MCP HTTP gateway (with `PK_MCP_PAGE_JUDGE=on`, the only path since 2026-11-27, `PK_MCP_MAX_PAGE_JUDGES=10`, and Node.js 22 installed), optional AI gateway, and nginx, with a trap for stop signals. Only nginx faces outside. Environment variables in Coolify: `PK_ALLOWED_ORIGINS`, `PK_RELAY_TRUST_PROXY=1`, `PK_RELAY_MAX_PER_ADDR=16`; the gateway token is generated per start. Live at `https://pumpkin.jace0423.com/`.
+`deploy/entrypoint.sh` starts the Python relay, MCP HTTP gateway (with `PK_MCP_PAGE_JUDGE=on`, the only path since 2026-11-27, `PK_MCP_MAX_PAGE_JUDGES=10`, and Node.js from the Alpine `nodejs` package), optional AI gateway, and nginx, with a trap for stop signals. Only nginx faces outside. Environment variables in Coolify: `PK_ALLOWED_ORIGINS`, `PK_RELAY_TRUST_PROXY=1`, `PK_RELAY_MAX_PER_ADDR=16`; the gateway token is generated per start. Live at `https://pumpkin.jace0423.com/`.
 
 ## 7. How Kiro was used
 
@@ -214,7 +214,7 @@ flowchart TB
 | CLI | Yes, the main route | `scripts/kiro_route.py`; 195 task briefs `docs/kiro_task_*.md`; 109 result files `docs/kiro_*_result*.md` |
 | Specs | Yes | 32 folders in `.kiro/specs/` (requirements, design, tasks) |
 | Steering | Yes | 11 files in `.kiro/steering/` (for example `structure.md` makes `index.html` a one-writer file) |
-| Custom agents | Defined, one recorded match | 8 files in `.kiro/agents/`; `pk-player` won one recorded match via direct `kiro-cli chat --trust-all-tools` (`docs/kiro_162_result_gpt-5.6-terra.md`; `docs/kiro_verified.json` has no row for task 162); the other agents have definitions only |
+| Custom agents | Defined, one recorded match | 8 files in `.kiro/agents/`; `pk-player` won one recorded match against `builtin:normal` via direct `kiro-cli chat --trust-all-tools` (`docs/kiro_162_result_gpt-5.6-terra.md`; `docs/kiro_verified.json` has no row for task 162); the other agents have definitions only |
 | Hooks | Yes | 7 files in `.kiro/hooks/`; `docs/kiro_evidence/raw/hook_runs.log.txt` (published) records 500 hook runs across three hooks (including 176 preload-check saves) |
 | MCP | Yes | `.kiro/settings/mcp.json`; `scripts/mcp_stdio_server.py`; one direct Kiro CLI match; the IDE attempt failed |
 | Property-based testing | Yes | `scripts/test_properties.js`: six seeded properties; task 179 recorded four failures and task 181 corrected them |
@@ -240,7 +240,7 @@ Rule that kept this honest: **a Kiro result is a report, not verification.** The
 
 | Item | Result | How to re-run |
 |---|---|---|
-| Whole suite + sockets (2026-11-29) | **219 `test_*` scripts (`112 JS + 1 MJS + 106 Python`) + `sim_team_headless.py`**: `run_full_suite.sh` passes (`205 PASS, 0 FAIL, 14 SKIP`); the 17 local-socket scripts and `test_llm_mcp_player.py` pass outside the sandbox (18/18); the three unit-test files below run 17 tests OK | `zsh scripts/run_full_suite.sh`, `python3 -B -m unittest scripts/test_mcp_invite_page.py scripts/test_page_judge_relay.py scripts/test_llm_mcp_player.py` |
+| Whole suite + sockets (2026-11-30, post-`b81b834` code) | **220 `test_*` scripts (`112 JS + 1 MJS + 107 Python`) + `sim_team_headless.py`**: `run_full_suite.sh` gives `206 PASS, 0 FAIL`; the 14 local-socket tests it skips pass individually (14/14); the one `.mjs` script is not part of the suite | `zsh scripts/run_full_suite.sh`; `redteam/evidence/rerun_20261130_p2/` |
 | Mixed 3v3 E2E (2 matches, 2026-11-26 build) | 2 headless browsers + 2 HTTP `/mcp` `PageJudgeRelay` agents + AI fill across lobby rematch: `0 out_of_sync` | `PK_PAGE_JUDGE=on zsh redteam/live_mix_20261126/run_local.sh` |
 | Room late join | relay 4 tests, page 17 checks, real Chrome 1 test; each failed before the fix | `python3 -B scripts/test_relay_late_join.py`, `node scripts/test_room_status.js`, `node scripts/test_late_join_page.js` |
 | Phone landscape invite panel | 10 viewport sizes pass hit-testing | `node scripts/test_invite_panel_fit.js` |
@@ -250,7 +250,7 @@ Rule that kept this honest: **a Kiro result is a report, not verification.** The
 
 | Item | State |
 |---|---|
-| Hosted URL (`https://pumpkin.jace0423.com/`), `/relay`, `/mcp/health` | LIVE; deploying updated `PageJudgeRelay` + `nodejs` container (`LIVE-3V3-4`), then V4 live verification |
+| Hosted URL (`https://pumpkin.jace0423.com/`), `/relay`, `/mcp/health` | LIVE with the `PageJudgeRelay` + `nodejs` container; live run with a real Android phone and `/mcp` agents recorded 2026-11-26 (`redteam/evidence/v4_live_phone_mcp_20261126.txt`). The optional AI gateway is not running there (`/ai/health` answers 502), so the Smart level is not offered |
 | Lobby computer fill (`#lobby-allow-ai`) | DONE: fills empty seats in the host's browser on **Start** (zero server cost); verified E2E in 1v1, 2v2, and 3v3 |
 | AI (MCP) fill of part of a team | DONE (2026-11-25): `join_room(..., claim=1..units)` allows an MCP agent to claim 1 or more units on a shared team with 3-way `round_hash` parity (`scripts/test_mcp_claim.py`) |
 | Container image | Fixed 2026-11-24 and checked in a real container: the AI gateway is copied, the nginx `types` block that real nginx rejected is repaired, a watcher stops the container if the relay or MCP process dies (`scripts/check_coolify_deploy.py`, `redteam/evidence/prepush_docker_*_20261124.txt`). Still open: the `/ai` origin check, `PK_RELAY_TRUST_PROXY`, the Coolify variables only the owner can set. Details: `(not published)` |
