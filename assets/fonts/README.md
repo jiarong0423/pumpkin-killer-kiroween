@@ -17,11 +17,11 @@ records in their name tables. Cinzel keeps its Reserved Font Name, so it is copi
 
 ## Character set
 
-The exact text file used for the subsets is `charset.txt` in this folder (2619 characters).
+The exact text file used for the subsets is `charset.txt` in this folder (2652 characters).
 
 | Part | Count | How it is computed |
 |---|---|---|
-| On-screen text | 548 non-ASCII characters | Scan of index.html, js/*.js, css/*.css, assets/i18n/*.json, the d1 string table in docs/ui_reskin_plan.md and docs/fonts_sample.html. Comments dropped, emoji dropped. |
+| On-screen text | 611 non-ASCII characters | Scan of index.html, js/*.js, css/*.css, assets/i18n/*.json, the d1 string table in docs/ui_reskin_plan.md and docs/fonts_sample.html. Comments dropped, emoji dropped. |
 | Base | 379 | ASCII, Latin-1, U+2010-2027, arrows, two triangles, CJK punctuation, fullwidth ASCII |
 | Margin | 2000 | Big5 Level 1 (Python `big5` codec, stroke-count order), setting `2000` |
 
@@ -32,11 +32,11 @@ Characters that a source font does not contain are listed per font in `build_inf
 | File | Bytes | SHA-256 |
 |---|---|---|
 | `CinzelDecorative-Bold.ttf` | 62300 (60.8 KB) | `e854e68a388aa50d742a4415c1ae5c17a617ef7956c95a70021d0a4a44f20518` |
-| `pk-body-400.woff2` | 327732 (320.1 KB) | `38eaf96939b9e261db7df6c0e7e89a8198be5987ad26d30104ba5fd21604ba2f` |
-| `pk-body-700.woff2` | 335756 (327.9 KB) | `c48c096a41309dee3c3d10b5a5e0d1af074e7cfd3a8c57e6180144df6bc47329` |
-| `pk-display-cjk-900.woff2` | 422584 (412.7 KB) | `ee690db8c4b9ceca59683ca97169493b7a64c321916e6cb6b0bf80a466fde4d5` |
+| `pk-body-400.woff2` | 335264 (327.4 KB) | `33ec962b0da59e6338529228fe32e51ba9bd5870e4f2ecfd9fe989579b32f258` |
+| `pk-body-700.woff2` | 342900 (334.9 KB) | `e5cf54a5862929ef813e34a62cd83d89465a130841176d7e6dc17b682637e9ec` |
+| `pk-display-cjk-900.woff2` | 431536 (421.4 KB) | `a550ef7f918d845b0c5bcd998d19b5b0c86274c4b99fb21da3e8ca43dfe576d8` |
 
-Total: 1148372 bytes (1.10 MB).
+Total: 1172000 bytes (1.12 MB).
 
 ## Tabular figures
 

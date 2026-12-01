@@ -27,7 +27,7 @@ The inventory below was first measured on 2026-11-16 (`333` commits, `103` test 
   displayed engine-test output. The attempted IDE MCP call failed because that
   session had no Pumpkin Killer tool; see `docs/kiro_evidence/raw/ide_mcp_attempt_20261115.txt`.
 - **Kiro Web:** no repository record of a Web session.
-- **Kiro Crew (0.12.2, through ACP):** installed on 2026-11-16 and used once, for a read-only audit of this document (`docs/crew_audit_usage_doc_result.md`; Crew wrote only that file). It wrote no game code. The files `docs/audit_C3_wind_reach_result.md` and `docs/audit_C4_kiro185_188_result.md` were written by Claude sub-agents, not by Crew. The Kiro CLI tasks run through `scripts/kiro_route.py` do not use ACP.
+- **Kiro Crew (0.12.2, through ACP):** installed on 2026-11-16 and used once, for a read-only audit of this document (`docs/crew_audit_usage_doc_result.md`; Crew wrote only that file). It wrote no game code. The files `docs/audit_C3_wind_reach_result.md` and `docs/audit_C4_kiro185_188_result.md` were written by main-line sub-agents, not by Crew. The Kiro CLI tasks run through `scripts/kiro_route.py` do not use ACP.
 
 ## Spec-driven work, not ad-hoc claims
 
