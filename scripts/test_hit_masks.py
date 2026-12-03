@@ -70,7 +70,7 @@ class HitMaskTests(unittest.TestCase):
         with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as f: src = f.read()
         line = [l for l in src.split("\n") if "HitMask.touches(" in l]
         self.assertEqual(len(line), 1)
-        self.assertNotIn("thrown", line[0]); self.assertNotIn("opp.armed", line[0]); self.assertIn('=== "left", true))', line[0])
+        self.assertNotIn("thrown", line[0]); self.assertNotIn("opp.armed", line[0]); self.assertIn('=== "left", true)', line[0])
         self.assertNotIn("u.thrown", src)
         with open(os.path.join(ROOT, "scripts", "mcp_game_server.py"), encoding="utf-8") as f: eng = f.read()
         self.assertNotIn("last_throw\") is None", eng)

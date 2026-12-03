@@ -822,7 +822,7 @@
   },
   {
    "file": "index.html",
-   "before": "if (p.weapon === \"proj_soundwave\") dmgNow = Math.round(waveD",
+   "before": "if (isWave && !waveBody) dmgNow = Math.round(waveDamage(Math",
    "needle": "const rngKeep = relayLive() ? Math.random : null; if (rngKeep) Math.random = relayStream(p.throwId + 100000); ",
    "count": 2,
    "class": "seeded_in_rooms",

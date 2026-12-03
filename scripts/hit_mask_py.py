@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Binary hit masks: 'a shot counts when its drawn disk touches a visible pixel of the figure inside the decided box' (owner 2026-11-17, replaces the empty corners of the 70 x 190 box).
+"""Binary hit masks: 'a shot counts when its drawn disk touches a visible pixel of the figure' (owner 2026-11-17; the outer 70 x 190 box was removed on 2026-12-03: bodies reach beyond it).
 make:  python3 -B scripts/hit_mask_py.py --make   writes shared/hit_masks.json (the data, run-length encoded) and js/hit_masks.js (the same data plus the same test, for the page).
        Each mask is the visible pixels (alpha > 40) of the figure drawn at the game's size: 220 px high, bottom at ground + 15, centred; window x -130..129, y -230..39 (feet line y = 0).
 use:   from hit_mask_py import HitMasks; M = HitMasks(); M.touches('skeleton', dx, dy, r, face_right)   dx, dy = shot centre minus the unit's x, y; r = drawn shot radius.

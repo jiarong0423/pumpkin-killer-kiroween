@@ -5227,31 +5227,37 @@
         let opp = p.team === "player" ? ai : player;   // the unit this shot hit (the first one it meets when a team has several, R3.3)
         if (!hit) {
           const hitR = projHitRadius(p);   // the DRAWN projectile counts (owner 2026-11-16: 'an attack that overlaps the player but does no damage is a bug'): a big picture touches the body before its centre is inside the box
-          const touches = (opp) => {   // one unit's box against this shot (the box did not change: 70 x 190, the necromancer 57 x 165, the wave 105 wide and the bottom 40 px)
+          const touches = (opp) => {   // one unit against this shot: the figure's own outline (binary mask), widened by the drawn projectile; no outer box (owner 2026-12-03: shots crossed visible bodies without damage); the wave also has a 105 px landing band
             const oppReaper = (opp.profile || (sideOfUnit(opp) === "left" ? currentHero : ai.profile)) === "reaper";   // owner 2026-11-15: the necromancer's hit target was too big; slimmer and a little lower
-            return !(p.hitCool > 0) && !(p.pierced && p.pierced.has(opp)) && Math.abs(p.x - opp.x) <= (p.weapon === "proj_soundwave" ? WAVE_HALF_WIDTH : (oppReaper ? 57 : 70) + hitR) && p.y >= opp.y - (p.weapon === "proj_soundwave" ? 40 : (oppReaper ? 165 : 190) + hitR) && p.y <= opp.y + (p.weapon === "proj_soundwave" ? 0 : hitR) && (p.weapon === "proj_soundwave" || HitMask.touches(oppReaper ? "reaper" : (opp.profile || (sideOfUnit(opp) === "left" ? currentHero : ai.profile)), p.x - opp.x, p.y - opp.y, hitR, sideOfUnit(opp) === "left", true));   // the decided box AND the figure (always the ARMED mask: a target is shot at on the other team's turn, drawn armed again 0.55 s after its own throw; red-team R3A-1): the shot's drawn disk must touch a visible pixel (binary mask, js/hit_masks.js; owner 2026-11-17: "the trajectory did not touch but the opponent still lost hp"); the wave keeps its band
+            const wave = p.weapon === "proj_soundwave", dx = p.x - opp.x, dy = p.y - opp.y;
+            const band = wave && !p.waveSweep && Math.abs(dx) <= WAVE_HALF_WIDTH && p.y >= opp.y - 40 && p.y <= opp.y;   // the wave landing near a unit (105 px each side, bottom 40 px)
+            const body = HitMask.touches(oppReaper ? "reaper" : (opp.profile || (sideOfUnit(opp) === "left" ? currentHero : ai.profile)), dx, dy, hitR, sideOfUnit(opp) === "left", true);   // armed mask always, every weapon including the wave
+            return !(p.hitCool > 0) && !(p.pierced && p.pierced.has(opp)) && (band || body);
           };
           const foes = unitsOf(p.team === "player" ? "right" : "left");
           const findAt = () => foes.length > 1 ? foes.filter(u => u.hp > 0 && touches(u)).sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x))[0] : (opp.hp > 0 && touches(opp) ? opp : null);   // one unit per team: a corpse is not hit either (the matrix scripts/test_dead_unit_hits.js: a shot still in flight after the kill hit the dead single foe)
           // SWEPT CONTACT (owner 2026-11-18: a fast dart / shell / spear sometimes flew THROUGH a unit without a hit): the shot is tested at points every 3 px along the step it just made (not only at its end point);
-          // the first touching point is where it hits. The bride's wave resolves only at its landing and keeps one test.
-          const endX = p.x, endY = p.y, nSub = p.weapon === "proj_soundwave" ? 1 : Math.max(1, Math.ceil(Math.hypot(endX - prevX, endY - prevY) / 3));
+          // the first touching point is where it hits. The bride's wave also touches a body on the way; its wider landing band is tested at the end point only.
+          const endX = p.x, endY = p.y, nSub = Math.max(1, Math.ceil(Math.hypot(endX - prevX, endY - prevY) / 3));
           let found = null;
-          for (let k = 1; k <= nSub && !found; k++) { if (k < nSub) { p.x = prevX + (endX - prevX) * k / nSub; p.y = prevY + (endY - prevY) * k / nSub; } else { p.x = endX; p.y = endY; } found = findAt(); }
+          for (let k = 1; k <= nSub && !found; k++) { if (k < nSub) { p.x = prevX + (endX - prevX) * k / nSub; p.y = prevY + (endY - prevY) * k / nSub; } else { p.x = endX; p.y = endY; } p.waveSweep = k < nSub; found = findAt(); }
+          p.waveSweep = false;
           if (!found) { p.x = endX; p.y = endY; }   // one unit per team: exactly the old test; several: dead units are skipped, the first living unit in the way takes the hit
-          if (found) {   // the wave only counts where it lands (within 40 px of the ground): that is what makes the stepped falloff and the 40 px bat-swarm trigger a matter of aim
+          if (found) {   // the wave falloff uses the distance from the touching point (body or landing) to the unit centre
             opp = found;
+            const isWave = p.weapon === "proj_soundwave";
+            let waveBody = false; if (isWave) { p.waveSweep = true; waveBody = touches(opp); p.waveSweep = false; }   // owner 2026-12-03: a wave touching the figure does full damage
             hit = true;
             hitType = "hero";
             let dmgNow = bouncy ? p.bounceDmg : p.dmg;
-            if (p.weapon === "proj_soundwave") dmgNow = Math.round(waveDamage(Math.abs(p.x - opp.x), dmgNow) * 10) / 10;
+            if (isWave && !waveBody) dmgNow = Math.round(waveDamage(Math.abs(p.x - opp.x), dmgNow) * 10) / 10;
             const rngKeep = relayLive() ? Math.random : null; if (rngKeep) Math.random = relayStream(p.throwId + 100000);   // in a room shock, lifesteal and the nun pick use the seeded stream
             let nunRes = null;
             if (p.ultNun && !p.nunDone) { nunRes = NunUlt.resolve({ normal: HERO_PROFILES.hag.dmg, targets: ["opp", "opp"], rng: Math.random }); if (nunRes.hits.length) dmgNow = Math.round(Weather.applyAttack(currentWeather(), nunRes.hits[0].damage) * 10) / 10; }   // the bride's wave: stepped falloff from its centre
             if (typeof Weather !== "undefined") dmgNow = Weather.applyAttack(currentWeather(), dmgNow);   // rain and storm: wet ammunition, the same for both sides   // a bouncing shield deals an even share per collision
             dmgNow = rampDmg(dmgNow);
             if (TEAM_N > 1) dmgNow = cbDmg(dmgNow, p);   // team matches: underdog bonus and pity charge (B2, B3), after the weather and the late ramp, before crit
-            const headHit = !p.noCrit && p.y <= opp.y - 190 * (1 - HEAD_FRACTION) && Math.abs(p.x - opp.x) <= HEAD_HALF_W && !(p.critDone);   // a head shot is the top quarter AND near the middle (Kiro 51: it was 82 percent of hits; owner 2026-11-09: opponents died in two or three hits)
+            const headHit = !isWave && !p.noCrit && p.y <= opp.y - 190 * (1 - HEAD_FRACTION) && Math.abs(p.x - opp.x) <= HEAD_HALF_W && !(p.critDone);   // a head shot is the top quarter AND near the middle (Kiro 51: it was 82 percent of hits; owner 2026-11-09: opponents died in two or three hits)
             if (headHit) {
               p.critDone = true; dmgNow = Math.round(dmgNow * CRIT_MULT * 10) / 10;
               floatTexts.push({ x: opp.x, y: opp.y - 255, text: T("status.crit"), color: "#ffd32a", alpha: 1.0 });

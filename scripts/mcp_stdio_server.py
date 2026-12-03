@@ -2028,10 +2028,19 @@ class ConnectedRelay:
 
     @staticmethod
     def wall_contact_index(points: List[Dict[str, Any]]) -> Optional[int]:
-        """Index of the first flight point inside the central wall (engine rule: x range of the fence and below its top), or None."""
+        """Index of the first flight point (swept every 1.5 px like index.html and mcp_game_server) inside the central wall, or None."""
+        previous = points[0] if points else None
         for index, point in enumerate(points):
+            if previous is not None and index > 0:
+                n_wall = max(1, math.ceil(math.hypot(point["x"] - previous["x"], point["y"] - previous["y"]) / 1.5))
+                for k in range(1, n_wall):
+                    qx = previous["x"] + (point["x"] - previous["x"]) * k / n_wall
+                    qy = previous["y"] + (point["y"] - previous["y"]) * k / n_wall
+                    if engine.WALL_X_MIN <= qx <= engine.WALL_X_MAX and qy >= engine.WALL_TOP_Y:
+                        return index
             if engine.WALL_X_MIN <= point["x"] <= engine.WALL_X_MAX and point["y"] >= engine.WALL_TOP_Y:
                 return index
+            previous = point
         return None
 
     def hit_wall(self) -> None:
@@ -2354,35 +2363,172 @@ class ConnectedRelay:
                 abs(float(claimed.get("y", flight["landingY"])) - flight["landingY"]) > 4):
             self.session.sync = {"status": "out_of_sync", "round": message["round"]}
         own = [unit for unit in self.session.engine.units.values() if unit["team"] == self.seat and unit["alive"]]
+        eng = self.session.engine
+        eng.weather = self.session.weather()
+        eng._cb_lock = None
+        eng._pity_now = eng.pity[attacker["team"]] if eng.units_per_side > 1 else 0
+        throw_id = self.room_throws
+        if attacker.get("weapon") == "proj_shield" and attacker.get("bounce", {}).get("collisions"):
+            # Knight shield bounces with the same seeded stream and 1/60s physics as index.html (prevents hybrid-room desync)
+            self._judge_shield_action(message, attacker, own, start, throw_id)
+            return
         hit_pair = None
-        wall_at = self.wall_contact_index(flight["points"]) if self.session.engine.central_wall_hp > 0 else None
+        wall_at = self.wall_contact_index(flight["points"]) if eng.central_wall_hp > 0 else None
+        previous = flight["points"][0]
         for index, point in enumerate(flight["points"]):
             if wall_at is not None and index >= wall_at:
                 break   # the fence stops the throw before it reaches anyone behind it
-            # the first living own unit the path touches (TEAM_RULES item 4); on a tie the unit nearest to the projectile
-            touched = [unit for unit in own if engine.GameState.projectile_hits(attacker, unit, point["x"], point["y"])]
-            if touched:
-                hit_pair = (min(touched, key=lambda unit: abs(float(unit["x"]) - float(point["x"]))), point)
+            # swept like the page and the engine: points about 3 px apart along the step; the wave's landing band only at the step end
+            n_sub = max(1, math.ceil(math.hypot(point["x"] - previous["x"], point["y"] - previous["y"]) / 3.0))
+            for k in range(1, n_sub + 1):
+                at = {"x": previous["x"] + (point["x"] - previous["x"]) * k / n_sub,
+                      "y": previous["y"] + (point["y"] - previous["y"]) * k / n_sub} if k < n_sub else point
+                # the first living own unit the path touches (TEAM_RULES item 4); on a tie the unit nearest to the projectile
+                touched = [unit for unit in own if engine.GameState.projectile_hits(attacker, unit, at["x"], at["y"], sweep=k < n_sub)]
+                if touched:
+                    hit_pair = (min(touched, key=lambda unit: abs(float(unit["x"]) - float(at["x"]))), at)
+                    break
+            if hit_pair:
                 break
+            previous = point
         target = hit_pair[0] if hit_pair else None
         if target is None and wall_at is not None:
             self.hit_wall()   # the throw ended on the fence
         outcome = {"damage": 0, "statuses": [], "knockback": 0}
-        throw_id = self.room_throws
+        splash_judges: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
         if target is not None:
             impact = hit_pair[1]
-            self.session.engine.weather = self.session.weather()
-            outcome = self.session.engine._apply_hit(attacker, target, impact["x"], impact["y"], throw_id=throw_id)
-        if target is not None and not self.owns_wire_unit(self.wire_unit(target["id"])):
-            return   # LIVE-3V3-2: a teammate's unit was hit; its owner judges it (the relay refuses unit_not_yours). The hit is applied here as well.
-        if self.session.engine.units_per_side > 1 and target is None:
+            scale = 1.0
+            is_wave = attacker.get("weapon") == "proj_soundwave"
+            if is_wave and not engine.GameState.projectile_hits(attacker, target, impact["x"], impact["y"], sweep=True):
+                scale = engine.wave_multiplier(abs(float(target["x"]) - float(impact["x"])))
+            outcome = eng._apply_hit(attacker, target, impact["x"], impact["y"], damage_scale=scale, throw_id=throw_id)
+            if is_wave:
+                # twin of index.html:5311-5326 and mcp_game_server.py:715-720: splash every other living own unit within 105 px
+                for candidate in own:
+                    if candidate is target or not candidate["alive"]:
+                        continue
+                    factor = engine.wave_multiplier(abs(float(candidate["x"]) - float(impact["x"])))
+                    if factor:
+                        splash_out = eng._apply_hit(attacker, candidate, impact["x"], impact["y"],
+                                                    damage_scale=factor, no_crit=True, throw_id=throw_id)
+                        splash_judges.append((candidate, splash_out))
+        if target is not None:
+            if self.owns_wire_unit(self.wire_unit(target["id"])):
+                self.outgoing.put({"type": "judge", "ref": message["seq"], "hit": True,
+                                   "unit": self.wire_unit(target["id"]), "damage": outcome["damage"],
+                                   "hp_after": target["hp"],
+                                   "statuses": outcome["statuses"], "knockback": outcome["knockback"]})
+            for candidate, splash_out in splash_judges:
+                if self.owns_wire_unit(self.wire_unit(candidate["id"])):
+                    self.outgoing.put({"type": "judge", "ref": message["seq"], "hit": True,
+                                       "unit": self.wire_unit(candidate["id"]), "damage": splash_out["damage"],
+                                       "hp_after": candidate["hp"],
+                                       "statuses": splash_out["statuses"], "knockback": splash_out["knockback"]})
+            return
+        if eng.units_per_side > 1 and target is None:
             # team rooms: a miss names no unit (the relay refuses a unit that is not one of the sender's own, and `unit: null` is not a unit id)
             self.outgoing.put({"type": "judge", "ref": message["seq"], "hit": False})
             return
-        self.outgoing.put({"type": "judge", "ref": message["seq"], "hit": target is not None,
-                           "unit": self.wire_unit(target["id"]) if target else None, "damage": outcome["damage"],
-                           "hp_after": target["hp"] if target else None,
-                           "statuses": outcome["statuses"], "knockback": outcome["knockback"]})
+        self.outgoing.put({"type": "judge", "ref": message["seq"], "hit": False,
+                           "unit": None, "damage": 0, "hp_after": None, "statuses": [], "knockback": 0})
+
+    def _judge_shield_action(self, message: Dict[str, Any], attacker: Dict[str, Any],
+                             own: List[Dict[str, Any]], start: Dict[str, Any], throw_id: int) -> None:
+        eng = self.session.engine
+        weak_active = bool(attacker["statuses"].get("weak", 0))
+        if weak_active:
+            attacker["statuses"]["weak"] -= 1
+            if not attacker["statuses"]["weak"]:
+                attacker["statuses"].pop("weak")
+        dir_x = float(message.get("dirX", attacker.get("facing", 1)))
+        rad = math.radians(float(message["angle"]))
+        speed = float(message["power"]) * engine.V0_PER_POWER
+        vx, vy = speed * math.cos(rad) * dir_x, -speed * math.sin(rad)
+        cur_x, cur_y = float(start["x"]), float(start["y"])
+        bounce_n = 1 + int(engine.relay_stream(eng.seed, throw_id)() * 6)
+        bounces_left = bounce_n
+        bounce_dmg = engine._round_tenth(attacker["dmg"] * (0.85 if weak_active else 1.0) / bounce_n)
+        hit_cool = 0.0
+        crit_done = False
+        fence_bounces = 0
+        eff_wind = self.effective_wind()
+        before_hp = {u["id"]: float(u["hp"]) for u in own}
+        last_outcome: Dict[str, Dict[str, Any]] = {}
+        for _ in range(1500):
+            vx += eff_wind * (engine._WIND_TAIL if eff_wind * dir_x > 0 else engine._WIND_HEAD) / 60.0
+            vy += engine.GRAVITY / 60.0
+            prev_x, prev_y = cur_x, cur_y
+            cur_x += vx / 60.0
+            cur_y += vy / 60.0
+            if hit_cool > 0:
+                hit_cool -= 1.0 / 60.0
+            if eng.central_wall_hp > 0:
+                end_wx, end_wy = cur_x, cur_y
+                n_wall = max(1, math.ceil(math.hypot(end_wx - prev_x, end_wy - prev_y) / 1.5))
+                for k in range(1, n_wall):
+                    qx = prev_x + (end_wx - prev_x) * k / n_wall
+                    qy = prev_y + (end_wy - prev_y) * k / n_wall
+                    if engine.WALL_X_MIN <= qx <= engine.WALL_X_MAX and qy >= engine.WALL_TOP_Y:
+                        cur_x, cur_y = qx, qy
+                        break
+            if eng.central_wall_hp > 0 and engine.WALL_X_MIN <= cur_x <= engine.WALL_X_MAX and cur_y >= engine.WALL_TOP_Y:
+                self.hit_wall()
+                if bounces_left > 1 and fence_bounces < 2:
+                    fence_bounces += 1
+                    cur_x = (engine.WALL_X_MIN - 6.0) if dir_x > 0 else (engine.WALL_X_MAX + 6.0)
+                    vx = -vx * 0.3
+                    vy = -abs(vy) * 0.3 - 90.0
+                    continue
+                break
+            end_x, end_y = cur_x, cur_y
+            touched = []
+            if not (hit_cool > 0):
+                n_sub = max(1, math.ceil(math.hypot(end_x - prev_x, end_y - prev_y) / 3.0))
+                for k in range(1, n_sub + 1):
+                    if k < n_sub:
+                        cur_x = prev_x + (end_x - prev_x) * k / n_sub
+                        cur_y = prev_y + (end_y - prev_y) * k / n_sub
+                    else:
+                        cur_x, cur_y = end_x, end_y
+                    touched = [u for u in own if u["alive"] and engine.GameState.projectile_hits(attacker, u, cur_x, cur_y, sweep=k < n_sub)]
+                    if touched:
+                        break
+            if not touched:
+                cur_x, cur_y = end_x, end_y
+            if touched:
+                target = min(touched, key=lambda u: abs(float(u["x"]) - float(cur_x)))
+                item = eng._apply_hit(attacker, target, cur_x, cur_y, weak_active=weak_active, damage_scale=1.0,
+                                      no_crit=crit_done, apply_status=True, throw_id=throw_id,
+                                      damage_override=bounce_dmg, split_bounce=False)
+                if item["critical"]:
+                    crit_done = True
+                last_outcome[target["id"]] = item
+                if bounces_left > 1 and target["alive"] and cur_y < engine.GROUND_Y:
+                    bounces_left -= 1
+                    hit_cool = 0.3
+                    vx = max(-400.0, min(400.0, (target["x"] - cur_x) / 0.62))
+                    vy = -330.0
+                    continue
+                break
+            if cur_y >= engine.GROUND_Y or cur_x < -200.0 or cur_x > 2120.0:
+                break
+        any_hit = False
+        for u in own:
+            lost = engine._round_tenth(before_hp[u["id"]] - float(u["hp"]))
+            if lost > 0:
+                any_hit = True
+                if self.owns_wire_unit(self.wire_unit(u["id"])):
+                    self.outgoing.put({"type": "judge", "ref": message["seq"], "hit": True,
+                                       "unit": self.wire_unit(u["id"]), "damage": lost,
+                                       "hp_after": u["hp"],
+                                       "statuses": last_outcome[u["id"]]["statuses"], "knockback": 0})
+        if not any_hit:
+            if eng.units_per_side > 1:
+                self.outgoing.put({"type": "judge", "ref": message["seq"], "hit": False})
+            else:
+                self.outgoing.put({"type": "judge", "ref": message["seq"], "hit": False,
+                                   "unit": None, "damage": 0, "hp_after": None, "statuses": [], "knockback": 0})
 
     def _apply_judge(self, message: Dict[str, Any]) -> None:
         ref = message.get("ref")

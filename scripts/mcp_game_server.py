@@ -94,6 +94,21 @@ def _round_tenth(value: float) -> float:
     return math.floor(value * 10 + 0.5) / 10
 
 
+def relay_stream(seed: int, k: int):
+    """Seeded Mulberry32 stream matching index.html relayStream(k) bit-for-bit."""
+    st = ((int(seed) & 0xFFFFFFFF) ^ (((int(k) + 1) * 0x9E3779B1) & 0xFFFFFFFF)) & 0xFFFFFFFF
+
+    def _next() -> float:
+        nonlocal st
+        st = (st + 0x6D2B79F5) & 0xFFFFFFFF
+        t = st
+        t = ((t ^ (t >> 15)) * (t | 1)) & 0xFFFFFFFF
+        t = (t ^ ((t + (((t ^ (t >> 7)) * (t | 61)) & 0xFFFFFFFF)) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        return ((t ^ (t >> 14)) & 0xFFFFFFFF) / 4294967296.0
+
+    return _next
+
+
 def wave_multiplier(distance: float) -> float:
     """Stepped bride-wave damage factor for a unit `distance` px from the wave centre (0.0 outside 105 px)."""
     for limit, factor in WAVE_STEPS:
@@ -396,23 +411,27 @@ class GameState:
         return max(0.0, math.sqrt(size[0] * size[1]) / 2.0 - 20.0)
 
     @staticmethod
-    def projectile_hits(attacker: Dict[str, Any], target: Dict[str, Any], x: float, y: float) -> bool:
+    def projectile_hits(attacker: Dict[str, Any], target: Dict[str, Any], x: float, y: float, sweep: bool = False) -> bool:
         wave = attacker["weapon"] == "proj_soundwave"
-        box = attacker["attack_hit_box"] if wave else target["hit_box"]
+        if wave and not sweep:   # the landing band (page: `band`)
+            band = attacker["attack_hit_box"]
+            if abs(target["x"] - x) <= band["halfWidth"] and target["y"] - band["height"] <= y <= target["y"]:
+                return True
         reach = GameState.projectile_radius(attacker["weapon"])
-        in_box = (abs(target["x"] - x) <= box["halfWidth"] + reach and
-                  target["y"] - box["height"] - reach <= y <= target["y"] + (0.0 if wave else reach))
-        if not in_box or wave:
-            return in_box
-        # the decided box AND the figure: the drawn shot disk must touch a visible pixel (binary mask, shared/hit_masks.json, twin of js/hit_masks.js)
+        # the figure itself, no outer box (owner 2026-12-03: a shot that crosses a visible body must count): the drawn shot disk touches a visible pixel (shared/hit_masks.json, twin of js/hit_masks.js).
+        # armed mask always: a target is shot at on the other team's turn, when it has long been re-armed (the page re-arms 0.55 s after a throw, index.html resupply); same on the page (red-team R3A-1)
         masks = _hit_masks(); hero = target.get("hero")
-        return masks is None or hero is None or not masks.has(hero) or masks.touches(hero, x - target["x"], y - target["y"], reach, target.get("facing", 1) > 0, True)   # armed mask always: a target is shot at on the other team's turn, when it has long been re-armed (the page re-arms 0.55 s after a throw, index.html resupply); same on the page (red-team R3A-1)
+        if masks is not None and hero is not None and masks.has(hero):
+            return masks.touches(hero, x - target["x"], y - target["y"], reach, target.get("facing", 1) > 0, True)
+        box = target["hit_box"]   # only when there is no mask for the target
+        return (abs(target["x"] - x) <= box["halfWidth"] + reach and
+                target["y"] - box["height"] - reach <= y <= target["y"] + reach)
 
     @staticmethod
     def is_head_hit(target: Dict[str, Any], x: float, y: float) -> bool:
         box = target["hit_box"]
         return (abs(target["x"] - x) <= HEAD_HALF_WIDTH and
-                y <= target["y"] - box["height"] * (1.0 - HEAD_FRACTION))
+                y <= target["y"] - 190.0 * (1.0 - HEAD_FRACTION))   # the page is the judge: one head line for every hero, the necromancer too
 
     def team_share(self, team: str) -> float:
         """HP share of a team at this moment: sum of living hp over sum of max hp."""
@@ -503,28 +522,36 @@ class GameState:
 
     def _apply_hit(self, attacker: Dict[str, Any], target: Dict[str, Any], x: float, y: float,
                    weak_active: Optional[bool] = None, damage_scale: float = 1.0,
-                   no_crit: bool = False, apply_status: bool = True, throw_id: Optional[int] = None) -> Dict[str, Any]:
+                   no_crit: bool = False, apply_status: bool = True, throw_id: Optional[int] = None,
+                   damage_override: Optional[float] = None, split_bounce: bool = True) -> Dict[str, Any]:
         if weak_active is None:
             weak_active = bool(attacker["statuses"].get("weak", 0))
             if weak_active:
                 attacker["statuses"]["weak"] -= 1
                 if not attacker["statuses"]["weak"]:
                     attacker["statuses"].pop("weak")
-        damage = self._weather_damage(attacker["dmg"] * (0.85 if weak_active else 1.0) * max(0.0, damage_scale))
-        critical = not no_crit and self.is_head_hit(target, x, y)
-        if critical:
-            damage = _round_tenth(damage * CRIT_MULTIPLIER)
+        if damage_override is not None:
+            raw_damage = float(damage_override)
+        else:
+            raw_damage = attacker["dmg"] * (0.85 if weak_active else 1.0)
+            if attacker["weapon"] == "proj_soundwave" and damage_scale != 1.0:
+                # twin of index.html:5253: round waveDamage to 0.1 before Weather.applyAttack
+                raw_damage = _round_tenth(raw_damage * max(0.0, damage_scale))
+            else:
+                raw_damage = raw_damage * max(0.0, damage_scale)
+        damage = self._weather_damage(raw_damage)
         if self.units_per_side > 1:
-            # Team matches: damage = base x weather x ramp x min(cap, underdog x (1 + pity)), rounded to 0.1 once at the end (comeback_py.final_damage).
+            # Twin of index.html:5258-5259: ramp (rounded to 0.1) then comeback, BEFORE head-crit.
             ramp = tuning.ramp_multiplier(self.round_num, self.units_per_side)
-            # The page fixes the shares and the pity charge at the first damage of a projectile and every later hit of it (blast, wave splash, swarm) uses them:
-            # the same here, otherwise the second victim of one wave took less than the page's number (red-team R11B-2).
             if self._cb_lock is None:
                 self._cb_lock = (self.team_share(attacker["team"]), self.team_share(target["team"]), self._pity_now)
             own_share, enemy_share, pity_count = self._cb_lock
-            damage = comeback.final_damage(damage * ramp, own_share, enemy_share, pity_count)
+            damage = comeback.final_damage(_round_tenth(damage * ramp), own_share, enemy_share, pity_count)
+        critical = not no_crit and attacker["weapon"] != "proj_soundwave" and self.is_head_hit(target, x, y)   # the wave never crits or stuns (owner 2026-12-03)
+        if critical:
+            damage = _round_tenth(damage * CRIT_MULTIPLIER)
         collisions = 1
-        bounce = attacker.get("bounce", {}).get("collisions")
+        bounce = attacker.get("bounce", {}).get("collisions") if split_bounce else None
         if bounce:
             collisions = self.rng.randint(int(bounce["min"]), int(bounce["max"]))
             damage = _round_tenth(damage / collisions) * collisions
@@ -593,8 +620,31 @@ class GameState:
                     abs(candidate["x"] - cur_x) <= BLAST_RADIUS]
             return sorted(near, key=lambda candidate: abs(candidate["x"] - cur_x))
 
+        bouncy = (special is None and unit["weapon"] == "proj_shield" and bool(unit.get("bounce", {}).get("collisions")))
+        if bouncy:
+            bounce_n = int(throw["bounce_n"]) if "bounce_n" in throw else (1 + int(self.rng.random() * 6))
+            bounces_left = bounce_n
+            bounce_dmg = _round_tenth(unit["dmg"] * (0.85 if weak_active else 1.0) * max(0.0, throw.get("damage_scale", 1.0)) / bounce_n)
+            hit_cool = 0.0
+            crit_done = False
+            fence_bounces = 0
+            bounce_hits: List[Dict[str, Any]] = []
+            first_contact: Optional[Tuple[float, float]] = None
+            first_target: Optional[Dict[str, Any]] = None
+        else:
+            bounce_n = 1
+            bounces_left = 1
+            bounce_dmg = 0.0
+            hit_cool = 0.0
+            crit_done = False
+            fence_bounces = 0
+            bounce_hits = []
+            first_contact = None
+            first_target = None
+
         eff_wind = self.effective_wind()
-        for _step in range(300):
+        max_steps = 1500 if bouncy else 300
+        for _step in range(max_steps):
             # the page's flight step (js/flight.js, index.html): wind is a constant ACCELERATION on vx (tail 56, head 84 per wind unit, storm adds its bonus), then gravity, then the move
             vx += eff_wind * (_WIND_TAIL if eff_wind * unit["facing"] > 0 else _WIND_HEAD) / 60.0
             vy += GRAVITY / 60.0
@@ -605,7 +655,9 @@ class GameState:
                 t_cross = (GROUND_Y - prev_y) / (cur_y - prev_y)
                 cur_x = prev_x + (cur_x - prev_x) * t_cross
                 cur_y = float(GROUND_Y)
-            if self.central_wall_hp > 0:   # swept like the page, for every weapon (the wave too): the first sub-point (every 3 px) of the step inside the fence is the hit point (a corner clip between two end points still hits)
+            if hit_cool > 0:
+                hit_cool -= 1.0 / 60.0
+            if self.central_wall_hp > 0:   # swept like the page, for every weapon (the wave too): the first sub-point (every 1.5 px) of the step inside the fence is the hit point (a corner clip between two end points still hits)
                 end_wx, end_wy = cur_x, cur_y
                 n_wall = max(1, math.ceil(math.hypot(end_wx - prev_x, end_wy - prev_y) / 1.5))
                 for k in range(1, n_wall):
@@ -614,8 +666,16 @@ class GameState:
                         cur_x, cur_y = qx, qy
                         break
             if self.central_wall_hp > 0 and WALL_X_MIN <= cur_x <= WALL_X_MAX and cur_y >= WALL_TOP_Y:
-                hit_type = "central_wall"
                 self.central_wall_hp = max(0, self.central_wall_hp - WALL_HIT_DMG)
+                if bouncy and bounces_left > 1 and fence_bounces < 2:
+                    # twin of index.html:5191-5195: fence bounce does not consume a collision, at most 2 per throw
+                    fence_bounces += 1
+                    cur_x = (WALL_X_MIN - 6.0) if unit["facing"] > 0 else (WALL_X_MAX + 6.0)
+                    vx = -vx * 0.3
+                    vy = -abs(vy) * 0.3 - 90.0
+                    continue
+                if not bounce_hits:
+                    hit_type = "central_wall"
                 break
             # Shield Wall is an actual coffin-sized intercept, not a vertical
             # infinite line. Hunchback's boomerang is shield-bypassing before
@@ -626,33 +686,55 @@ class GameState:
                  if self._shield_wall_contains(point, cur_x, cur_y)), None))
             if wall_index is not None:
                 wall.pop(wall_index)
-                hit_type, hit_target = "ultimate_blocked", opponent_team + "_shield_wall"
+                if not bounce_hits:
+                    hit_type, hit_target = "ultimate_blocked", opponent_team + "_shield_wall"
                 break
             shield = self.shields[opponent_team]
             if special != "hunchback" and shield["active"] and shield["charges"] > 0 and abs(cur_x - shield["x"]) <= shield["width"] / 2 and abs(cur_y - shield["y"]) <= shield["height"] / 2:
-                hit_type, hit_target = "shield_blocked", opponent_team + "_shield"
                 shield["charges"] -= 1
+                if not bounce_hits:
+                    hit_type, hit_target = "shield_blocked", opponent_team + "_shield"
                 break
-            # SWEPT CONTACT (twin of the page, owner 2026-11-18: a fast shot must not fly through a unit): the shot is tested at points every 3 px along the step it just made (the bride's wave keeps one test);
+            # SWEPT CONTACT (twin of the page, owner 2026-11-18: a fast shot must not fly through a unit): the shot is tested at points every 3 px along the step it just made (the bride's wave tests the body on the way and its landing band at the end point);
             # the first touching point is where it hits
             end_x, end_y = cur_x, cur_y
-            n_sub = 1 if unit["weapon"] == "proj_soundwave" else max(1, math.ceil(math.hypot(end_x - prev_x, end_y - prev_y) / 3.0))
             touched = []
-            for k in range(1, n_sub + 1):
-                if k < n_sub:
-                    cur_x, cur_y = prev_x + (end_x - prev_x) * k / n_sub, prev_y + (end_y - prev_y) * k / n_sub
-                else:
-                    cur_x, cur_y = end_x, end_y
-                touched = [candidate for candidate in self.units.values()
-                           if candidate["team"] == opponent_team and candidate["alive"] and
-                           self.projectile_hits(unit, candidate, cur_x, cur_y)]
-                if touched:
-                    break
+            if not (hit_cool > 0):
+                n_sub = max(1, math.ceil(math.hypot(end_x - prev_x, end_y - prev_y) / 3.0))
+                for k in range(1, n_sub + 1):
+                    if k < n_sub:
+                        cur_x, cur_y = prev_x + (end_x - prev_x) * k / n_sub, prev_y + (end_y - prev_y) * k / n_sub
+                    else:
+                        cur_x, cur_y = end_x, end_y
+                    touched = [candidate for candidate in self.units.values()
+                               if candidate["team"] == opponent_team and candidate["alive"] and
+                               self.projectile_hits(unit, candidate, cur_x, cur_y, sweep=k < n_sub)]
+                    if touched:
+                        break
             if not touched:
                 cur_x, cur_y = end_x, end_y
             # two boxes touched in the same step: the one nearest to the projectile is hit first (same rule as the page, docs/TEAM_RULES_20261117.md rule 4)
             target = min(touched, key=lambda candidate: abs(cur_x - candidate["x"])) if touched else None
             if target is not None:
+                if bouncy:
+                    item = self._apply_hit(unit, target, cur_x, cur_y, weak_active, 1.0,
+                                           no_crit=crit_done, apply_status=True, throw_id=throw_id,
+                                           damage_override=bounce_dmg, split_bounce=False)
+                    if item["critical"]:
+                        crit_done = True
+                    bounce_hits.append(item)
+                    if first_target is None:
+                        first_target = target
+                        first_contact = (cur_x, cur_y)
+                        hit_type, hit_target = "hero", target["id"]
+                    if bounces_left > 1 and target["alive"] and cur_y < GROUND_Y:   # the page's ground check runs after the bounce: a contact at or below the ground sticks
+                        # twin of index.html:5380-5383: bounce back toward unit centre with 0.3s hitCool
+                        bounces_left -= 1
+                        hit_cool = 0.3
+                        vx = max(-400.0, min(400.0, (target["x"] - cur_x) / 0.62))
+                        vy = -330.0
+                        continue
+                    break
                 hit_type, hit_target = "hero", target["id"]
                 if special == "bat":
                     hits = [apply(target, 1.5 / 5) for _ in range(5) if target["alive"]]
@@ -683,7 +765,8 @@ class GameState:
                 elif special == "bride" or (special is None and unit["weapon"] == "proj_soundwave"):
                     # The wave is an area effect (page): the touched unit and every other living enemy unit
                     # within 105 px of the wave centre take the stepped 100/75/50 percent damage of their own distance.
-                    hits = [apply(target, wave_multiplier(abs(target["x"] - cur_x)))]
+                    on_body = self.projectile_hits(unit, target, cur_x, cur_y, sweep=True)   # touching the figure: full damage (owner 2026-12-03)
+                    hits = [apply(target, 1.0 if on_body else wave_multiplier(abs(target["x"] - cur_x)))]
                     for candidate in self.units.values():
                         if candidate is target or candidate["team"] != opponent_team or not candidate["alive"]:
                             continue
@@ -705,7 +788,8 @@ class GameState:
                 break
             if cur_y >= GROUND_Y:
                 cur_y = float(GROUND_Y)
-                landed = True
+                if not bounce_hits:
+                    landed = True
                 if special == "wizard":
                     victims = blast_victims()
                     hits = [apply(candidate, BLAST_MULTIPLIER, True, False) for candidate in victims]
@@ -715,6 +799,18 @@ class GameState:
                         outcome["damage"] = _round_tenth(sum(item["damage"] for item in hits))
                         outcome["collisions"] = sum(item["collisions"] for item in hits)
                 break
+            if cur_x < -200.0 or cur_x > 2120.0:
+                break
+        if bouncy and not bounce_hits and fence_bounces and hit_type == "ground":
+            hit_type = "central_wall"   # the shield bounced off the fence and hit nobody: the record still names the fence
+        if bouncy and bounce_hits:
+            outcome["damage"] = _round_tenth(sum(item["damage"] for item in bounce_hits))
+            outcome["critical"] = any(item["critical"] for item in bounce_hits)
+            outcome["collisions"] = len(bounce_hits)
+            outcome["statuses"] = _status_words(first_target) if first_target is not None else []
+            outcome["knockback"] = sum(item["knockback"] for item in bounce_hits)
+            if first_contact is not None:
+                cur_x, cur_y = first_contact
         if special == "wizard" and hit_type in ("central_wall", "shield_blocked", "ultimate_blocked"):
             # page: `hit && p.ultBlast` also fires when the shell stops on the fence or a shield; hit_type stays the blocking kind
             hits = [apply(candidate, BLAST_MULTIPLIER, True, False) for candidate in blast_victims()]

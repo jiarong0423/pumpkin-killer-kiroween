@@ -2,21 +2,21 @@
 
 Method: `scripts/probe_hit_range.js` cuts the page's own `touches` rule and `projHitRadius` out of `index.html` and sweeps a projectile around a unit in 0.5 px steps (x from -400 to 400, height from -60 to 320). The numbers below are what the game really judges.
 
-| Target | Weapon | Half-width reached | Height reached above feet | Lowest point (negative = below feet) | Formula half / height | Check |
+| Target | Weapon | Half-width reached | Height reached above feet | Lowest point (negative = below feet) | Figure + radius: half / height | Check |
 |---|---|---|---|---|---|---|
-| skeleton | spear | 91.5 | 177.5 | -21.5 | 91.6 / 211.6 | inside the box |
-| skeleton | cannonball | 70.0 | 156.0 | 0.0 | 70.0 / 190.0 | inside the box |
-| skeleton | shuriken | 79.0 | 165.0 | -9.0 | 79.0 / 199.0 | inside the box |
-| skeleton | flame | 95.0 | 181.5 | -25.0 | 95.4 / 215.4 | inside the box |
-| skeleton | cross | 99.0 | 185.0 | -29.0 | 99.2 / 219.2 | inside the box |
-| skeleton | axe | 115.0 | 201.0 | -45.0 | 115.0 / 235.0 | inside the box |
-| skeleton | shield | 87.5 | 173.5 | -17.5 | 87.8 / 207.8 | inside the box |
-| reaper | spear | 78.5 | 186.5 | -21.5 | 78.6 / 186.6 | inside the box |
-| reaper | cannonball | 57.0 | 165.0 | 0.0 | 57.0 / 165.0 | inside the box |
-| reaper | shuriken | 66.0 | 174.0 | -9.0 | 66.0 / 174.0 | inside the box |
-| reaper | flame | 82.0 | 190.0 | -25.0 | 82.4 / 190.4 | inside the box |
-| reaper | cross | 86.0 | 194.0 | -29.0 | 86.2 / 194.2 | inside the box |
-| reaper | axe | 102.0 | 210.0 | -45.0 | 102.0 / 210.0 | inside the box |
-| reaper | shield | 74.5 | 182.5 | -17.5 | 74.8 / 182.8 | inside the box |
-| skeleton | wave | 105.0 | 40.0 | 0.0 | 105 / 40 | match |
+| skeleton | spear | 118.5 | 177.5 | -21.5 | 151.6 / 177.6 | matches the figure |
+| skeleton | cannonball | 97.0 | 156.0 | 0.0 | 130.0 / 156.0 | matches the figure |
+| skeleton | shuriken | 106.0 | 165.0 | -9.0 | 139.0 / 165.0 | matches the figure |
+| skeleton | flame | 122.5 | 181.5 | -25.5 | 155.4 / 181.4 | matches the figure |
+| skeleton | cross | 126.0 | 185.0 | -29.0 | 159.2 / 185.2 | matches the figure |
+| skeleton | axe | 142.0 | 201.0 | -45.0 | 175.0 / 201.0 | matches the figure |
+| skeleton | shield | 114.5 | 173.5 | -17.5 | 147.8 / 173.8 | matches the figure |
+| reaper | spear | 97.5 | 205.5 | -31.5 | 97.6 / 205.6 | matches the figure |
+| reaper | cannonball | 76.0 | 184.0 | -10.0 | 76.0 / 184.0 | matches the figure |
+| reaper | shuriken | 85.0 | 193.0 | -19.0 | 85.0 / 193.0 | matches the figure |
+| reaper | flame | 101.5 | 209.5 | -35.5 | 101.4 / 209.4 | matches the figure |
+| reaper | cross | 105.0 | 213.0 | -39.0 | 105.2 / 213.2 | matches the figure |
+| reaper | axe | 121.0 | 229.0 | -55.0 | 121.0 / 229.0 | matches the figure |
+| reaper | shield | 93.5 | 201.5 | -27.5 | 93.8 / 201.8 | matches the figure |
+| skeleton | wave | 105.0 | 156.0 | 0.0 | 105 / body | match |
 

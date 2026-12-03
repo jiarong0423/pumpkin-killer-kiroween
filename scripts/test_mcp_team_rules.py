@@ -149,102 +149,117 @@ class RoundCap(unittest.TestCase):
 
 
 def wave_centre(heroes_white, special=None, power=54):
-    """x where the bride's wave first touches. The touch happens where the wave drops into the 40 px band above the
-    ground; an enemy placed on that x is touched at that very step, so iterate to the fixed point."""
-    x = 1250.0
-    for _ in range(6):
-        probe = game(["bride", "knight"], heroes_white, white_x=(x, x + 400.0))
-        record = shoot(probe, "red_1", 45, power, special)
-        assert record["hit_type"] == "hero", record
-        if record["landing_x"] == x:
-            return x
-        x = record["landing_x"]
-    raise AssertionError("wave centre did not settle")
+    """x where the bride's wave touches the figure of white_1 standing at FIRST_X (other units stay out of its way)."""
+    probe = game(["bride", "knight"], heroes_white, white_x=(FIRST_X, FIRST_X + 400.0))
+    record = shoot(probe, "red_1", 45, power, special)
+    assert record["hit_type"] == "hero" and record["hit_target"] == "white_1", record
+    return record["landing_x"]
+
+
+def wave_ground_x(heroes_white, special=None, power=54):
+    """x where the bride's wave reaches GROUND_Y when no enemy stands in its path."""
+    probe = game(["bride", "knight"], heroes_white, white_x=(2500.0, 2700.0))
+    record = shoot(probe, "red_1", 45, power, special)
+    assert record["hit_type"] == "ground", record
+    return record["landing_x"]
+
+
+FIRST_X = 1200.0
 
 
 class BrideWave(unittest.TestCase):
     WHITE = ["skeleton", "knight"]
 
-    def test_steps_and_splash_follow_the_page(self):
+    def drop_with_second_at(self, offset):
         xc = wave_centre(self.WHITE)
-        # touched unit 30 px from the centre: 100 percent (34); the other unit 90 px away: 50 percent (17).
-        # Both survive and are poisoned, so each loses 2 more at the white turn start of the same round.
-        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 30.0, xc - 90.0))
+        g = game(["bride", "knight"], self.WHITE, white_x=(FIRST_X, xc + offset))
         before = {uid: u["hp"] for uid, u in g.units.items()}
         record = shoot(g, "red_1", 45, 54)
-        self.assertEqual(record["landing_x"], xc)
-        self.assertEqual(hp_drop(g, before), {"white_1": 50.0, "white_2": 26.0})   # bride dmg 48 (2026-11-28 global x1.2): 48 + 2 poison, 24 + 2
-        self.assertEqual(record["hit_target"], "white_1")
+        self.assertEqual((record["hit_target"], record["landing_x"]), ("white_1", xc))
+        return g, hp_drop(g, before)
+
+    def test_steps_and_splash_follow_the_page(self):
+        # owner 2026-12-03: the touched figure takes 100 percent (48); the splash is counted from the touching point. Both lose 2 poison.
+        g, drop = self.drop_with_second_at(100.0)
+        self.assertEqual(drop, {"white_1": 50.0, "white_2": 26.0})
         self.assertEqual(g.units["white_2"]["statuses"].get("poison"), 1)
-        # 60 px: 75 percent; 120 px away: outside the wave
-        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 60.0, xc - 120.0))
+        self.assertNotIn("stun", g.units["white_1"]["statuses"])
+        self.assertEqual(self.drop_with_second_at(120.0)[1], {"white_1": 50.0})
+        # landing band (not touching body): 50 percent at 90 px beyond ground landing (24 + 2 poison), outside at +120 px
+        gx = wave_ground_x(self.WHITE)
+        g = game(["bride", "knight"], self.WHITE, white_x=(gx + 90.0, gx + 120.0))
         before = {uid: u["hp"] for uid, u in g.units.items()}
         shoot(g, "red_1", 45, 54)
-        self.assertEqual(hp_drop(g, before), {"white_1": 38.0})
+        self.assertEqual(hp_drop(g, before), {"white_1": 26.0})
 
     def test_the_wave_falloff_is_counted_in_cells_of_35_px(self):
-        """Owner 2026-11-18: falloff by grid cell: 100 / 75 / 50 percent to 35 / 70 / 105 px (they were the invented 40 / 75 / 105)."""
-        xc = wave_centre(self.WHITE)
-        def other_unit(offset):
-            g = game(["bride", "knight"], self.WHITE, white_x=(xc + 20.0, xc + offset))
-            before = {uid: u["hp"] for uid, u in g.units.items()}
-            record = shoot(g, "red_1", 45, 54)
-            self.assertEqual(record["hit_target"], "white_1")
-            return hp_drop(g, before).get("white_2")
-        # the exact wave centre is a few hundredths of a px beyond the rounded landing_x: the probes stay a px or more away from the cell edges
-        for offset, want in ((30.0, 50.0), (34.0, 50.0), (37.0, 38.0), (69.0, 38.0), (72.0, 26.0), (104.0, 26.0), (-30.0, 50.0), (-72.0, 26.0)):
-            with self.subTest(offset=offset):
-                self.assertEqual(other_unit(offset), want)   # 48 x (1 | 0.75 | 0.5) plus the 2 poison tick of the white turn start
-        self.assertIsNone(other_unit(107.0))
-        self.assertIsNone(other_unit(-107.0))
+        """Owner 2026-11-18: falloff by grid cell: 100 / 75 / 50 percent to 35 / 70 / 105 px."""
+        for distance, want in ((0.0, 1.0), (34.0, 1.0), (37.0, 0.75), (69.0, 0.75), (72.0, 0.5), (104.0, 0.5), (107.0, 0.0), (-72.0, 0.5)):
+            with self.subTest(distance=distance):
+                self.assertEqual(srv.engine.wave_multiplier(abs(distance)), want)
+        # End-to-end splash cells from a body touch (white_2 behind white_1 so white_1 is hit first)
+        for offset, want in ((104.0, 26.0), (107.0, None)):
+            with self.subTest(splash_offset=offset):
+                self.assertEqual(self.drop_with_second_at(offset)[1].get("white_2"), want)
+        # End-to-end landing-band primary target (outside body box, inside +/-105 px band): 50 percent (26.0)
+        gx = wave_ground_x(self.WHITE)
+        g = game(["bride", "knight"], self.WHITE, white_x=(gx + 85.0, gx + 400.0))
+        before = {uid: u["hp"] for uid, u in g.units.items()}
+        record = shoot(g, "red_1", 45, 54)
+        self.assertEqual(record["hit_target"], "white_1")
+        self.assertEqual(hp_drop(g, before), {"white_1": 26.0})
 
     def test_one_wave_uses_the_comeback_numbers_of_its_first_hit_for_every_victim(self):
         """Red-team R11B-2: the page fixes the shares and the pity charge at the projectile's first damage; the engine recomputed them at every hit,
-        so the second victim of one wave took less than the first although both stood in the same cell. Here both victims stand 30 px from the centre."""
-        xc = wave_centre(self.WHITE)
-        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 30.0, xc - 30.0))
+        so the second victim of one wave took less than the first although both stood in the same cell."""
+        gx = wave_ground_x(self.WHITE)
+        # Both victims stand in the same landing-band cell (85 px beyond ground_x, outside body box): strictly equal damage
+        g = game(["bride", "knight"], self.WHITE, white_x=(gx + 85.0, gx + 85.0))
         for uid in ("red_1", "red_2"):
             g.units[uid]["hp"] = 100.0   # the thrower's team is far behind (max hp 500): a big underdog bonus
         before = {uid: u["hp"] for uid, u in g.units.items()}
         shoot(g, "red_1", 45, 54)
         drop = hp_drop(g, before)
-        self.assertEqual(drop["white_1"], drop["white_2"], drop)   # equal cells, equal damage (the first hit lowers the white share; a recompute would give the second victim less)
-        self.assertGreater(drop["white_1"], 50.0, drop)            # and the underdog bonus is really in it
+        self.assertEqual(drop["white_1"], drop["white_2"], drop)   # equal cells, strictly equal damage
+        self.assertGreater(drop["white_1"], 26.0, drop)            # and the underdog bonus is really in it
 
     def test_nearest_to_the_wave_centre_is_the_touched_unit_and_dead_units_are_skipped(self):
-        xc = wave_centre(self.WHITE)
-        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 90.0, xc - 20.0))
+        probe = game(["bride", "knight"], self.WHITE, white_x=(2500.0, FIRST_X))   # where THIS figure (the knight) is first touched
+        xc = shoot(probe, "red_1", 45, 54)["landing_x"]
+        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 100.0, FIRST_X))
         before = {uid: u["hp"] for uid, u in g.units.items()}
         record = shoot(g, "red_1", 45, 54)
         self.assertEqual(record["hit_target"], "white_2")
         self.assertEqual(hp_drop(g, before), {"white_2": 50.0, "white_1": 26.0})
-        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 90.0, xc - 20.0))
+        # Dead unit stands right on the wave path (in range, at FIRST_X): must be skipped without taking damage or blocking white_2
+        g = game(["bride", "knight"], self.WHITE, white_x=(FIRST_X, FIRST_X + 10.0))
         g.units["white_1"].update({"alive": False, "hp": 0.0})
         before = {uid: u["hp"] for uid, u in g.units.items()}
-        shoot(g, "red_1", 45, 54)
+        record = shoot(g, "red_1", 45, 54)
+        self.assertEqual(record["hit_target"], "white_2")
         self.assertEqual(hp_drop(g, before), {"white_2": 50.0})
 
     def test_swarm_hits_every_living_enemy_after_any_hit_of_the_armed_wave(self):
-        xc = wave_centre(self.WHITE, "bride")
-        # precise (30 px < 55): touched 48 (+2 poison tick), then the swarm 62.4 (48 x 1.3) on EVERY living enemy, far or near; the swarm poisons nobody
-        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 30.0, xc + 400.0))
+        far = (FIRST_X, FIRST_X + 400.0)
+        g = game(["bride", "knight"], self.WHITE, white_x=far)
         before = {uid: u["hp"] for uid, u in g.units.items()}
         record = shoot(g, "red_1", 45, 54, "bride")
         self.assertEqual(hp_drop(g, before), {"white_1": round(48.0 + 62.4 + 2.0, 1), "white_2": 62.4})
         self.assertEqual(record["damage_dealt"], round(48.0 + 62.4 + 62.4, 1))
         self.assertNotIn("poison", g.units["white_2"]["statuses"])
-        # 60 px: touched at 75 percent (36 + 2 poison) and, since 2026-11-18 (owner: the bat swarm comes with the ultimate and only when it hits), the swarm on everybody too
-        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 60.0, xc + 400.0))
+        # landing-band hit (85 px away, 50 percent = 24 + 2 poison) still triggers the full bat swarm on every living enemy
+        gx = wave_ground_x(self.WHITE, "bride")
+        g = game(["bride", "knight"], self.WHITE, white_x=(gx + 85.0, gx + 400.0))
         before = {uid: u["hp"] for uid, u in g.units.items()}
         shoot(g, "red_1", 45, 54, "bride")
-        self.assertEqual(hp_drop(g, before), {"white_1": round(36.0 + 62.4 + 2.0, 1), "white_2": 62.4})
-        # a wave that touches nobody (300 px away): no damage, no swarm
-        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 300.0, xc + 600.0))
+        self.assertEqual(hp_drop(g, before), {"white_1": round(24.0 + 62.4 + 2.0, 1), "white_2": 62.4})
+        # a wave that touches nobody: no damage, no swarm
+        g = game(["bride", "knight"], self.WHITE, white_x=(FIRST_X + 700.0, FIRST_X + 900.0))
         before = {uid: u["hp"] for uid, u in g.units.items()}
         shoot(g, "red_1", 45, 54, "bride")
         self.assertEqual(hp_drop(g, before), {})
         # the touched unit dies from the wave: no swarm (page: opp.hp > 0)
-        g = game(["bride", "knight"], self.WHITE, white_x=(xc + 30.0, xc + 400.0))
+        g = game(["bride", "knight"], self.WHITE, white_x=far)
         g.units["white_1"]["hp"] = 20.0
         before = {uid: u["hp"] for uid, u in g.units.items()}
         shoot(g, "red_1", 45, 54, "bride")

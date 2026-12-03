@@ -36,7 +36,8 @@ test('constants equal index.html and shared/constants.json', () => {
   assert.ok(/const DICE_STEP_PX = 36;/.test(INDEX_HTML));
   assert.ok(/p\.vx \+= windAccelFor\(effWind\(\), /.test(INDEX_HTML));   // the storm adds to the wind magnitude through effWind() (2026-11-15)
   assert.ok(/p\.vy \+= GRAVITY \* dt;/.test(INDEX_HTML));
-  assert.ok(/Math\.abs\(p\.x - opp\.x\) <= \(p\.weapon === "proj_soundwave" \? WAVE_HALF_WIDTH : \(oppReaper \? 57 : 70\) \+ hitR\) && p\.y >= opp\.y - \(p\.weapon === "proj_soundwave" \? 40 : \(oppReaper \? 165 : 190\) \+ hitR\) && p\.y <= opp\.y \+ \(p\.weapon === "proj_soundwave" \? 0 : hitR\)/.test(INDEX_HTML), 'hit box (default 70 x 190; the necromancer, id reaper, is slimmer: 50 x 165, owner 2026-11-15; the sound wave of the bride is 105 px wide)');
+  assert.ok(/const band = wave && !p\.waveSweep && Math\.abs\(dx\) <= WAVE_HALF_WIDTH && p\.y >= opp\.y - 40 && p\.y <= opp\.y;/.test(INDEX_HTML), 'wave landing band');
+  assert.ok(/const body = HitMask\.touches\(oppReaper \? "reaper" : /.test(INDEX_HTML), 'body = the figure outline, no outer box');
   assert.ok(/wallHp = Math\.max\(0, wallHp - WALL_HIT_DMG\);/.test(INDEX_HTML) && /const WALL_HIT_DMG = 8;/.test(INDEX_HTML), 'fence damage');
   assert.ok(/let wallHp = 100;/.test(INDEX_HTML), 'fence HP');
   assert.ok(/\(Math\.random\(\) - 0\.5\) \* 8\.0\)\.toFixed\(1\)/.test(INDEX_HTML), 'wind reroll');

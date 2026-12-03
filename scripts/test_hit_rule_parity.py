@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The page's hit rule and the engine's hit rule must give the same answer for the same shot (red-team R3A-1: the page picked the weapon-less mask after a unit's first
 throw, the engine never did, and the test only grepped a string). Behavioural: the page's own `touches` and `projHitRadius` are cut out of index.html and run in Node over a
-grid of shots; the engine's GameState.projectile_hits runs over the same grid; every cell must agree, for every hero and every non-wave weapon, on both sides of the field."""
+grid of shots; the engine's GameState.projectile_hits runs over the same grid; every cell must agree, for every hero and every weapon (the wave included), on both sides of the field."""
 import json, os, subprocess, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import mcp_game_server as srv
 
 HEROES = ["skeleton", "wizard", "knight", "hunchback", "bat", "hag", "bride", "reaper"]
-WEAPONS = ["cannonball", "proj_spear", "proj_shuriken", "proj_flame", "proj_cross", "proj_axe", "proj_shield"]
+WEAPONS = ["proj_soundwave", "cannonball", "proj_spear", "proj_shuriken", "proj_flame", "proj_cross", "proj_axe", "proj_shield"]
 GRID = [(dx, up) for dx in range(-150, 151, 5) for up in range(-45, 261, 5)]
 
 NODE = r"""
@@ -48,7 +48,7 @@ class ParityTests(unittest.TestCase):
         total = diff = hits = 0
         for key, bits in page.items():
             side, hero, weapon = key.split("|")
-            attacker = {"weapon": weapon}
+            attacker = {"weapon": weapon, "attack_hit_box": {"halfWidth": 105, "height": 40}}
             target = {"hero": hero, "x": 1500.0, "y": 860.0, "facing": 1 if side == "left" else -1,
                       "hit_box": {"halfWidth": 57 if hero == "reaper" else 70, "height": 165 if hero == "reaper" else 190}}
             for (dx, up), bit in zip(GRID, bits):

@@ -152,6 +152,13 @@ CHECKS = Checks()
 
 
 # ------------------------------------------------------------------ reference physics
+class Path(list):
+    """Flight points; `interior` holds the indices of the swept sub-points (not step ends)."""
+    def __init__(self):
+        super().__init__()
+        self.interior = set()
+
+
 def flight(origin_x, origin_y, facing, launch, angle, power, wind, wall_hp, sweep=False, wall_sweep=True, wave=False):
     """Return (points, end). end is 'wall' (wall point not in points) or 'ground'. sweep: every step is also cut into sub-points about 3 px apart (the swept contact of the page and the engine, 2026-11-18)."""
     rad = math.radians(angle)
@@ -161,7 +168,7 @@ def flight(origin_x, origin_y, facing, launch, angle, power, wind, wall_hp, swee
     x = float(origin_x + launch["fwd"] * facing)
     y = float(origin_y - launch["up"])
     accel = wind * (engine._WIND_TAIL if wind * facing > 0 else engine._WIND_HEAD)   # the page's step: wind is a constant acceleration on vx (2026-11-17, was a constant drift)
-    points = []
+    points = Path()
     for _ in range(300):
         vx += accel / 60.0
         vy += GRAVITY / 60.0
@@ -185,6 +192,7 @@ def flight(origin_x, origin_y, facing, launch, angle, power, wind, wall_hp, swee
             px, py = (points[-1] if points else (origin_x + launch["fwd"] * facing, origin_y - launch["up"]))
             n_sub = max(1, math.ceil(math.hypot(x - px, y - py) / 3.0))
             for k in range(1, n_sub):
+                points.interior.add(len(points))
                 points.append((px + (x - px) * k / n_sub, py + (y - py) * k / n_sub))
         points.append((x, y))
         if y >= GROUND_Y:
@@ -199,17 +207,18 @@ def reach_of(weapon):
     return max(0.0, math.sqrt(size[0] * size[1]) / 2.0 - 20.0)
 
 
-def touches(weapon, target_hero, target_x, px, py, armed=True):
-    if weapon == "proj_soundwave":
+def touches(weapon, target_hero, target_x, px, py, armed=True, sweep=False):
+    if weapon == "proj_soundwave" and not sweep:   # the landing band; the body rule below applies to the wave too
         half, height = WAVE_BOX
-        return abs(px - target_x) <= half and GROUND_Y - height <= py <= GROUND_Y
-    half, height = BOX[target_hero]
+        if abs(px - target_x) <= half and GROUND_Y - height <= py <= GROUND_Y:
+            return True
     reach = reach_of(weapon)
-    if not (abs(px - target_x) <= half + reach and GROUND_Y - height - reach <= py <= GROUND_Y + reach):
-        return False
-    # the decided box AND the figure (binary masks, shared/hit_masks.json; the left team stands left of x = 960 and faces right)
+    # the figure itself, no outer box (binary masks, shared/hit_masks.json; the left team stands left of x = 960 and faces right)
     masks = engine._hit_masks()
-    return masks is None or not masks.has(target_hero) or masks.touches(target_hero, px - target_x, py - GROUND_Y, reach, target_x < 960.0, armed)
+    if masks is not None and masks.has(target_hero):
+        return masks.touches(target_hero, px - target_x, py - GROUND_Y, reach, target_x < 960.0, armed)
+    half, height = BOX[target_hero]
+    return abs(px - target_x) <= half + reach and GROUND_Y - height - reach <= py <= GROUND_Y + reach
 
 
 def first_touches(points, weapon, enemies, armed=None):
@@ -217,7 +226,8 @@ def first_touches(points, weapon, enemies, armed=None):
     found = {}
     for index, (px, py) in enumerate(points):
         for uid, hero, ex in enemies:
-            if uid not in found and touches(weapon, hero, ex, px, py, True if armed is None else armed.get(uid, True)):
+            if uid not in found and touches(weapon, hero, ex, px, py, True if armed is None else armed.get(uid, True),
+                                           index in getattr(points, "interior", ())):
                 found[uid] = index
     return found
 
@@ -456,7 +466,7 @@ def verify_event(event, stats, where, units, ref_pity):
         CHECKS.ok("one_unit", "near_miss" not in record, "%s: near miss in a 1v1 match" % where)
     points, end = flight(event["origin"]["x"], event["origin"]["y"], event["origin"]["facing"],
                          event["origin"]["launch"], event["angle"], event["power"], event["wind"],
-                         event["wall_hp"], wave=event["weapon"] == "proj_soundwave", sweep=event["weapon"] != "proj_soundwave")
+                         event["wall_hp"], wave=event["weapon"] == "proj_soundwave", sweep=True)
     touched = first_touches(points, event["weapon"], event["enemies"], event.get("armed"))
     if len(touched) >= 2:
         stats["cross_two"] += 1
@@ -773,7 +783,7 @@ def run_crossing(units, stats):
             for angle in range(26, 80, 2):
                 for power in range(20, 101):
                     points, end = flight(origin["x"], origin["y"], origin["facing"], origin["launch"],
-                                         angle, power, wind, eng.central_wall_hp, wave=shooter["weapon"] == "proj_soundwave", sweep=shooter["weapon"] != "proj_soundwave")
+                                         angle, power, wind, eng.central_wall_hp, wave=shooter["weapon"] == "proj_soundwave", sweep=True)
                     touched = first_touches(points, shooter["weapon"], enemies)
                     steps = sorted(touched.values())
                     if len(touched) >= 2 and len(set(steps)) == len(steps):
@@ -791,7 +801,7 @@ def run_crossing(units, stats):
                     dead.update({"alive": False, "hp": 0.0})
                     living = [(uid, hero, x) for uid, hero, x in enemies if uid != order[0]]
                     steps_b = first_touches(flight(origin["x"], origin["y"], origin["facing"], origin["launch"],
-                                                   angle, power, wind, eng2.central_wall_hp, wave=shooter["weapon"] == "proj_soundwave", sweep=shooter["weapon"] != "proj_soundwave")[0],
+                                                   angle, power, wind, eng2.central_wall_hp, wave=shooter["weapon"] == "proj_soundwave", sweep=True)[0],
                                             shooter["weapon"], living)
                     if not steps_b:
                         continue
