@@ -1309,7 +1309,7 @@
     let seats = { left: "human", right: "ai" };
     seats.level = { left: "normal", right: "normal" };
     seats.level.right = settingsState.aiLevel;
-    const AI_LEVEL_MULTIPLIERS = Object.freeze({ easy: 2.25, normal: 0.52, hard: 0.27 });   // noise multipliers per level, measured with scripts/sweep_ai_multiplier.js on 96 one-unit matches (hits per throw): normal 0.75 -> 0.262, 0.52 -> 0.319; hard 0.17 (at MAX_POWER 100 -> 0.446, jumped to 0.516 at MAX_POWER 115) retuned to 0.27 -> 0.451 (96 matches) / 0.462 (32 matches) with AI_ANGLE_MIN_BY_LEVEL hard 42. Owner 2026-11-19 asked for +5-7 (read as percentage points) and later MAX_POWER 115 (H15). History of the targets 0.15 / 0.30 / 0.45: docs and redteam/ISSUE_LEDGER_20261118.md; calibrated with scripts/calibrate_page_ai.js
+    const AI_LEVEL_MULTIPLIERS = Object.freeze({ easy: 2.25, normal: 0.52, hard: 0.27 });   // 2026-12-04: the figure-only hit rule made bodies easier to hit and hard now measures 0.516 (4 per hero); the owner kept hard at 0.27 (about 52% hits). Older history, noise multipliers per level, measured with scripts/sweep_ai_multiplier.js on 96 one-unit matches (hits per throw): normal 0.75 -> 0.262, 0.52 -> 0.319; hard 0.17 (at MAX_POWER 100 -> 0.446, jumped to 0.516 at MAX_POWER 115) retuned to 0.27 -> 0.451 (96 matches) / 0.462 (32 matches) with AI_ANGLE_MIN_BY_LEVEL hard 42. Owner 2026-11-19 asked for +5-7 (read as percentage points) and later MAX_POWER 115 (H15). History of the targets 0.15 / 0.30 / 0.45: docs and redteam/ISSUE_LEDGER_20261118.md; calibrated with scripts/calibrate_page_ai.js
     const LEVEL_LABEL_KEYS = Object.freeze({ easy: "level.easy", normal: "level.normal", hard: "level.hard", smart: "level.smart" });
     let smartOpponentConfigured = false, smartUnavailableStreak = 0, smartRequestSequence = 0;
     /* SMART_OPPONENT_HELPERS_BEGIN */
@@ -3619,7 +3619,7 @@
       return foes.reduce((a, b) => Math.abs(a.x - p.x) <= Math.abs(b.x - p.x) ? a : b);
     }
     function reportText(p, hitType, target, damage) {
-      const report = HitReport.classify(p.x, target.x, hitType, p.weapon, p.flightDir || (p.team === "player" ? 1 : -1));
+      const report = HitReport.classify(p.waveBody && hitType === "hero" ? target.x : p.x, target.x, hitType, p.weapon, p.flightDir || (p.team === "player" ? 1 : -1));   // a wave that touched the figure did full damage, so the line says 100 percent
       const params = Object.assign({}, report.params);
       if (report.kind === "hit") {
         params.dmg = formatCombatNumber(damage);
@@ -5246,7 +5246,7 @@
           if (found) {   // the wave falloff uses the distance from the touching point (body or landing) to the unit centre
             opp = found;
             const isWave = p.weapon === "proj_soundwave";
-            let waveBody = false; if (isWave) { p.waveSweep = true; waveBody = touches(opp); p.waveSweep = false; }   // owner 2026-12-03: a wave touching the figure does full damage
+            let waveBody = false; if (isWave) { p.waveSweep = true; waveBody = touches(opp); p.waveSweep = false; } p.waveBody = waveBody;   // owner 2026-12-03: a wave touching the figure does full damage
             hit = true;
             hitType = "hero";
             let dmgNow = bouncy ? p.bounceDmg : p.dmg;
@@ -5312,8 +5312,10 @@
               p.splashDone = true;
               unitsOf(p.team === "player" ? "right" : "left").forEach(u => {
                 const dxw = Math.abs(p.x - u.x);
-                if (u === opp || u.hp <= 0 || dxw > WAVE_HALF_WIDTH) return;
-                let dw = Math.round(waveDamage(dxw, p.dmg) * 10) / 10;
+                if (u === opp || u.hp <= 0) return;
+                p.waveSweep = true; const onBody = touches(u); p.waveSweep = false;   // every figure the wave touches takes full damage, not only the first one (owner 2026-12-03)
+                if (!onBody && dxw > WAVE_HALF_WIDTH) return;
+                let dw = Math.round((onBody ? p.dmg : waveDamage(dxw, p.dmg)) * 10) / 10;
                 if (typeof Weather !== "undefined") dw = Weather.applyAttack(currentWeather(), dw);
                 dw = rampDmg(dw);
                 if (TEAM_N > 1) dw = cbDmg(dw, p);
@@ -5697,10 +5699,8 @@
 
     function drawHitboxOverlay() {
       const drawUnitBox = (unit, hero) => {
-        const reaper = hero === "reaper", half = reaper ? 57 : 70, height = reaper ? 165 : 190;
-        ctx.strokeStyle = "#a5f3ff"; ctx.fillStyle = "rgba(165,243,255,0.11)"; ctx.lineWidth = 3;
-        ctx.fillRect(unit.x - half, unit.y - height, half * 2, height);
-        ctx.strokeRect(unit.x - half, unit.y - height, half * 2, height);
+        ctx.fillStyle = "rgba(165,243,255,0.45)";
+        HitMask.rects(hero, sideOfUnit(unit) === "left").forEach(r => ctx.fillRect(unit.x + r[0], unit.y + r[1], r[2], 1));   // the pixels that decide a hit (a drawn shot disk must reach one of them)
         if (hero === "bride") {
           ctx.strokeStyle = "#ffd32a"; ctx.setLineDash([8, 6]);
           ctx.beginPath(); ctx.moveTo(unit.x - WAVE_HALF_WIDTH, unit.y); ctx.lineTo(unit.x + WAVE_HALF_WIDTH, unit.y); ctx.stroke(); ctx.setLineDash([]);

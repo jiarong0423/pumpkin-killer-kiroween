@@ -19,7 +19,7 @@ module.exports = `(function () {
         var e = us[j]; if (e.side === shooterSide || e.hp <= 0) continue;
         var dx = p.x - e.x, dy = p.y - e.y, damaged = e.u.hp < e.hp;
         if ((Math.abs(dx) < 260 && dy > -320 && dy < 70) || damaged) {
-          window.__rec.push({ tick: window.__tick, c: window.__mid, dir: shooterSide === "left" ? "L2R" : "R2L", hero: p.weapon, weapon: p.weapon, ang: p.throwId || 0, pw: k, wind: 0, step: window.__rec.length, hitR: projHitRadius(p), i: j, prof: e.u.profile || (e.side === "left" ? currentHero : ai.profile), side: e.side, px: p.x, py: p.y, ux: e.x, uy: e.y, hp0: e.hp, hp1: e.u.hp, cool: cool0[k], pierced: pier0[k][j], ult: p.ultThrow ? 1 : 0, ret: p.returning ? 1 : 0, area: (p.weapon === "proj_soundwave" || p.ultBlast || p.ultSwarm) ? 1 : 0, w0: w0, w1: w1, blocked: (b1 !== b0 || w1 !== w0) ? 1 : 0 });
+          window.__rec.push({ tick: window.__tick, c: window.__mid, dir: shooterSide === "left" ? "L2R" : "R2L", hero: p.weapon, weapon: p.weapon, ang: p.throwId || 0, pw: k, wind: 0, step: window.__rec.length, hitR: projHitRadius(p), i: j, prof: e.u.profile || (e.side === "left" ? currentHero : ai.profile), side: e.side, px: p.x, py: p.y, ux: e.x, uy: e.y, hp0: e.hp, hp1: e.u.hp, mh: e.u.maxHp, bp: (typeof bigHits !== 'undefined' && (bigHits.get(p.throwId + ':' + e.u.id) || {}).pass) ? 1 : 0, cool: cool0[k], pierced: pier0[k][j], ult: p.ultThrow ? 1 : 0, ret: p.returning ? 1 : 0, area: (p.weapon === "proj_soundwave" || p.ultBlast || p.ultSwarm) ? 1 : 0, w0: w0, w1: w1, blocked: (b1 !== b0 || w1 !== w0) ? 1 : 0 });
         }
       }
     }

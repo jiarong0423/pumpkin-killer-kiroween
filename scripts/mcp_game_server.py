@@ -55,7 +55,7 @@ WALL_TOP_Y = GROUND_Y - _SHARED["FENCE_H"]
 # (no distance steps, no crit, no status: poison comes only from the shell's own contact hit).
 BLAST_RADIUS = 234.0
 BLAST_MULTIPLIER = 1.5
-# Bride wave (page: js/sound_wave.js): every living enemy unit within 105 px of the wave centre, stepped 100/75/50 percent by its own distance.
+# Bride wave (page: js/sound_wave.js): every figure the wave touches takes 100 percent; any other living enemy unit within 105 px of the wave centre takes the stepped 100/75/50 percent of its own distance.
 WAVE_STEPS = ((35.0, 1.0), (70.0, 0.75), (105.0, 0.5))   # cells of 35 px (owner 2026-11-18); twin of js/sound_wave.js
 SWARM_PRECISE_RADIUS = None   # was 55.0: since 2026-11-18 ANY hit of the armed ultimate wave calls the bat swarm on every living enemy (page: p.ultSwarm && opp.hp > 0)
 SWARM_MULTIPLIER = 1.3
@@ -599,6 +599,7 @@ class GameState:
         self._pity_now = self.pity[team] if self.units_per_side > 1 else 0
         self._cb_lock = None
         outcome = {"damage": 0.0, "critical": False, "collisions": 0, "statuses": [], "knockback": 0}
+        wave_on_body = False
         self.throw_seq += 1
         throw_id = self.throw_seq
 
@@ -764,13 +765,14 @@ class GameState:
                         hits.append(apply(target, 1.5, True))
                 elif special == "bride" or (special is None and unit["weapon"] == "proj_soundwave"):
                     # The wave is an area effect (page): the touched unit and every other living enemy unit
-                    # within 105 px of the wave centre take the stepped 100/75/50 percent damage of their own distance.
+                    # within 105 px of the wave centre take the stepped 100/75/50 percent damage of their own distance; a touched figure takes 100.
                     on_body = self.projectile_hits(unit, target, cur_x, cur_y, sweep=True)   # touching the figure: full damage (owner 2026-12-03)
+                    wave_on_body = on_body
                     hits = [apply(target, 1.0 if on_body else wave_multiplier(abs(target["x"] - cur_x)))]
                     for candidate in self.units.values():
                         if candidate is target or candidate["team"] != opponent_team or not candidate["alive"]:
                             continue
-                        factor = wave_multiplier(abs(candidate["x"] - cur_x))
+                        factor = 1.0 if self.projectile_hits(unit, candidate, cur_x, cur_y, sweep=True) else wave_multiplier(abs(candidate["x"] - cur_x))
                         if factor:
                             hits.append(apply(candidate, factor, True))
                     if special == "bride" and target["alive"]:
@@ -833,7 +835,7 @@ class GameState:
             report_target = self.units[hit_target]
         elif isinstance(hit_target, str) and hit_target.split(",")[0] in self.units:
             report_target = self.units[hit_target.split(",")[0]]   # blast list: the unit nearest to the impact point
-        report = hit_report(cur_x, report_target["x"], hit_type, unit["weapon"])
+        report = hit_report(report_target["x"] if wave_on_body and hit_type == "hero" else cur_x, report_target["x"], hit_type, unit["weapon"])   # twin of the page reportText
         record = {"unit_id": unit["id"], "team": team, "controller": unit["controller"],
                 "angle": throw["angle"], "power": throw["power"],
                 "landing_x": round(cur_x, 1), "landing_y": round(cur_y, 1),

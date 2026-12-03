@@ -1,0 +1,51 @@
+{
+ "files": {
+  "plain_down.jsonl": {
+   "records": 165137,
+   "throws": 4771
+  },
+  "ult_down.jsonl": {
+   "records": 306667,
+   "throws": 5153
+  },
+  "full_natural.jsonl": {
+   "records": 56740
+  },
+  "full_down.jsonl": {
+   "records": 67225
+  },
+  "full_mid.jsonl": {
+   "records": 65382
+  }
+ },
+ "rank": {
+  "plain": {
+   "0": {
+    "touched": 2052,
+    "damaged": 2052
+   },
+   "1": {
+    "touched": 751,
+    "damaged": 751
+   },
+   "2": {
+    "touched": 316,
+    "damaged": 315
+   }
+  },
+  "ultimate": {
+   "0": {
+    "touched": 3526,
+    "damaged": 3526
+   },
+   "1": {
+    "touched": 1556,
+    "damaged": 1555
+   },
+   "2": {
+    "touched": 882,
+    "damaged": 881
+   }
+  }
+ }
+}

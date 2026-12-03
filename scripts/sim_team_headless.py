@@ -401,16 +401,15 @@ def verify_event(event, stats, where, units, ref_pity):
         if hit["bounce"]:
             continue
         value = hit["base"] * (0.85 if hit["weak"] else 1.0) * hit["scale"]
-        if hit["critical"]:
-            value = round_tenth(value * CRIT_MULT_CHECK)
         ramp = expected_ramp(hit["round"], units)
         room = float("inf")
         if not hit["passes"]:   # half of a full health bar per throw and unit, except the rare passing throw
             room = max(0.0, round_tenth(hit["max_hp"] * 0.5 - taken.get(hit["target"], 0.0)))
         if units > 1:
-            bare = min(round_tenth(value * ramp), room)
+            stage = round_tenth(value * ramp)   # the page's order (index.html): ramp rounded to 0.1, then the comeback numbers, then the head-hit multiplier
+            bare = min(stage, room)
             underdog = underdog_ref(hit["own_share"], hit["enemy_share"])
-            value = round_tenth(value * ramp * min(CB["max_total_multiplier"], underdog * (1 + pity_ref(hit["pity"]))))
+            value = round_tenth(stage * min(CB["max_total_multiplier"], underdog * (1 + pity_ref(hit["pity"]))))
             stats["capped_stack_hits"] += 1 if underdog * (1 + pity_ref(hit["pity"])) > CB["max_total_multiplier"] else 0
             CHECKS.ok("underdog", underdog >= 1.0 and hit["damage"] >= bare - 0.051,
                       "%s %s round %s: underdog %s, damage %s below the bare %s" % (
@@ -418,8 +417,8 @@ def verify_event(event, stats, where, units, ref_pity):
             stats["underdog_hits"] += 1 if underdog > 1.0 else 0
             stats["pity_hits"] += 1 if hit["pity"] > 0 else 0
             stats["pity_cap_hits"] += 1 if hit["pity"] * CB["pity"]["per_miss"] >= CB["pity"]["cap"] else 0
-        else:
-            value = round_tenth(value * ramp)
+        if hit["critical"]:
+            value = round_tenth(value * CRIT_MULT_CHECK)
         value = min(value, room)
         taken[hit["target"]] = taken.get(hit["target"], 0.0) + hit["damage"]
         CHECKS.ok("ramp", abs(hit["damage"] - value) < 0.051,
@@ -475,6 +474,7 @@ def verify_event(event, stats, where, units, ref_pity):
     if event["special"] is not None or event["shield_up"]:
         return  # the sim plays plain throws, no shields
     wave = event["weapon"] == "proj_soundwave"
+    bouncy = event["weapon"] == "proj_shield"
     # engine stops at the first step that touches an enemy, or at the wall / ground
     first_step = None
     candidates = []
@@ -499,19 +499,26 @@ def verify_event(event, stats, where, units, ref_pity):
             centre = record["landing_x"]
             must = {record["hit_target"]} | {uid for uid, _h, ex in event["enemies"] if abs(ex - centre) <= WAVE_BOX[0] - 0.06}
             may = {uid for uid, _h, ex in event["enemies"] if abs(ex - centre) <= WAVE_BOX[0] + 0.06}
+            # a figure the wave touches takes 100 percent, whatever its distance (owner 2026-12-03); the logged touch point is rounded to 0.1 px, so its four corners are tested
+            body = {uid: [touches(event["weapon"], hero, ex, centre + dx, record["landing_y"] + dy, True, sweep=True) for dx in (-0.06, 0.06) for dy in (-0.06, 0.06)]
+                    for uid, hero, ex in event["enemies"]}
+            must |= {uid for uid, hits in body.items() if all(hits)}
+            may |= {uid for uid, hits in body.items() if any(hits)}
             expected_damaged = sorted(must)
             CHECKS.ok("wave", must <= set(damaged) <= (must | may),
                       "%s %s round %s: wave centre %.1f damaged %s expected %s" % (
                           where, event["unit"], event["round"], centre, sorted(damaged), expected_damaged))
             for hit in event.get("applies", []):
                 ex = next(e[2] for e in event["enemies"] if e[0] == hit["target"])
-                CHECKS.ok("wave", hit["scale"] in wave_factors_allowed(abs(ex - centre)),
+                allowed = {1.0} if all(body[hit["target"]]) else wave_factors_allowed(abs(ex - centre)) | ({1.0} if any(body[hit["target"]]) else set())
+                CHECKS.ok("wave", hit["scale"] in allowed,
                           "%s round %s: %s took scale %s at %.1f px, expected %s" % (
                               where, event["round"], hit["target"], hit["scale"], abs(ex - centre),
                               wave_factor(abs(ex - centre))))
                 stats["wave_hits"] += 1
         else:
-            CHECKS.ok("first_hit", damaged == [record["hit_target"]],
+            # a thrown shield bounces and can strike again (the same unit or another): only its first contact is fixed by this straight flight
+            CHECKS.ok("first_hit", damaged[:1] == [record["hit_target"]] if bouncy else damaged == [record["hit_target"]],
                       "%s %s round %s: damaged %s but target %s" % (
                           where, event["unit"], event["round"], damaged, record["hit_target"]))
         if len(candidates) > 1:
@@ -528,7 +535,7 @@ def verify_event(event, stats, where, units, ref_pity):
                 where, event["round"], candidates, record["hit_target"], nearest))
             if not ok:
                 stats["ties_farther"] += 1
-        if len(touched) >= 2 and not wave:
+        if len(touched) >= 2 and not wave and not bouncy:
             others = [uid for uid in touched if uid != record["hit_target"]]
             CHECKS.ok("first_hit", not any(uid in damaged for uid in others),
                       "%s round %s: path crossed %s, damaged %s" % (where, event["round"], touched, damaged))
@@ -820,6 +827,11 @@ def run_crossing(units, stats):
                     expected_lost = sorted({expected} | near)
                     if {expected} | near <= set(lost) <= {expected} | edge:
                         expected_lost = lost   # a unit within 0.06 px of the 105 px edge: either side is within logging precision
+                    body = {u[0] for u in enemies if u[0] in living and touches("proj_soundwave", u[1], u[2], centre, record["landing_y"], True, sweep=True)}   # a touched figure may lie beyond 105 px
+                    if {expected} | near <= set(lost) <= {expected} | edge | body:
+                        expected_lost = lost
+                elif shooter["weapon"] == "proj_shield" and expected in lost:
+                    expected_lost = lost   # the bouncing shield may strike another unit after its first contact
                 else:
                     expected_lost = [expected]
                 where = "crossing units=%d %s case=%d variant=%s shot=%d/%d spacing=%d wind=%.1f" % (

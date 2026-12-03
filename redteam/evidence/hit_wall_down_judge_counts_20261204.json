@@ -1,0 +1,56 @@
+{
+ "full_natural": {
+  "steps": 39728,
+  "FALSE_HIT": 0,
+  "MISSED_HIT": 0,
+  "area_or_return_steps": 4953,
+  "blocked_steps": 70,
+  "nearest_touched_exempt": 1,
+  "capped_steps": 0
+ },
+ "full_down": {
+  "steps": 48904,
+  "FALSE_HIT": 0,
+  "MISSED_HIT": 0,
+  "area_or_return_steps": 6210,
+  "blocked_steps": 1,
+  "nearest_touched_exempt": 1,
+  "capped_steps": 0
+ },
+ "full_mid": {
+  "steps": 46927,
+  "FALSE_HIT": 0,
+  "MISSED_HIT": 0,
+  "area_or_return_steps": 5642,
+  "blocked_steps": 16,
+  "nearest_touched_exempt": 0,
+  "capped_steps": 2
+ },
+ "plain_down": {
+  "steps": 88008,
+  "FALSE_HIT": 0,
+  "MISSED_HIT": 0,
+  "area_or_return_steps": 8499,
+  "blocked_steps": 0,
+  "nearest_touched_exempt": 1,
+  "capped_steps": 0
+ },
+ "ult_down": {
+  "steps": 128706,
+  "FALSE_HIT": 0,
+  "MISSED_HIT": 0,
+  "area_or_return_steps": 22166,
+  "blocked_steps": 0,
+  "nearest_touched_exempt": 2,
+  "capped_steps": 0
+ },
+ "ult_break": {
+  "steps": 82360,
+  "FALSE_HIT": 0,
+  "MISSED_HIT": 0,
+  "area_or_return_steps": 10753,
+  "blocked_steps": 276,
+  "nearest_touched_exempt": 1,
+  "capped_steps": 0
+ }
+}

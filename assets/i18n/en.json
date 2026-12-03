@@ -21,7 +21,7 @@
   "hero.knight.blurb": "Bouncing Shield: a die decides 1 to 6 collisions and the 25 total damage is split evenly; each collision may drain 5% of its damage as health. Most HP of all; can also place a Floating Shield.",
   "hero.bride.name": "Ghost Bride",
   "hero.bride.tab": "Bride",
-  "hero.bride.blurb": "Sound wave: 48 damage in the first 35 px cell around the centre, 75% in the second cell, 50% in the third; it hits every enemy unit in range, on both sides of the centre. Poisons on a hit.",
+  "hero.bride.blurb": "Sound wave: 48 damage on any body it touches; otherwise 100/75/50% by 35 px cell, on both sides of the centre. Hits every enemy unit in range. Poisons on a hit.",
   "hero.hunchback.name": "Bell Tower Hunchback",
   "hero.hunchback.tab": "Bell",
   "hero.hag.name": "Silver Cross Sister",

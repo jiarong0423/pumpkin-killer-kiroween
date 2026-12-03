@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Judge the in-match records of scripts/trace_match_hits.js with the INDEPENDENT hit rule (box AND binary mask, scripts/hit_mask_py.py), split by the state of the central fence:
+"""Judge the in-match records of scripts/trace_match_hits.js with the INDEPENDENT hit rule (binary mask only, no outer box since 2026-12-03, scripts/hit_mask_py.py), split by the state of the central fence:
   wall_up      the fence stood before and after the step
   wall_break   the step in which the fence went from > 0 to 0 hp
   wall_down    the fence was already destroyed
@@ -9,9 +9,7 @@ import json, os, sys, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hit_mask_py import HitMasks
 M = HitMasks(); EX = int(sys.argv[sys.argv.index("--examples") + 1]) if "--examples" in sys.argv else 5
-def box(prof, dx, dy, r):
-    hw, hh = (57, 165) if prof == "reaper" else (70, 190); return abs(dx) <= hw + r and -hh - r <= dy <= r
-def touch(prof, dx, dy, r, side): return box(prof, dx, dy, r) and M.touches(prof, dx, dy, r, side == "left", True)
+def touch(prof, dx, dy, r, side): return M.touches(prof, dx, dy, r, side == "left", True)
 cnt = collections.Counter(); ex = collections.defaultdict(list); sizes = collections.Counter()
 bystep = collections.defaultdict(list)
 for line in open(sys.argv[1]):
@@ -19,6 +17,7 @@ for line in open(sys.argv[1]):
 # group the records of one projectile step: the tracer wrote them in order; the projectile (ang = throw id, pw = list index) and the wall state identify the step, the unit index tells the units apart
 rows = [json.loads(line) for line in open(sys.argv[1])]
 # one physics step = (size, match, tick); a unit that lost hp in that step must be touched by SOME plain projectile of the same step (several shots fly at once: a double shot, a volley, both teams)
+given = collections.defaultdict(float)   # damage one throw has already dealt to one unit: the page caps it at half the unit's max hp (index.html limitHit, BIG_HIT_SHARE)
 ticks = collections.OrderedDict()
 for o in rows: ticks.setdefault((o["size"], o["c"], o["tick"]), []).append(o)
 for key, rs in ticks.items():
@@ -36,10 +35,15 @@ for key, rs in ticks.items():
             if o["area"] or o.get("ret"): continue
             dx, dy = o["px"] - o["ux"], o["py"] - o["uy"]
             if touch(o["prof"], dx, dy, o["hitR"], o["side"]) and not o["cool"] and not o["pierced"]: touchers.append(o)
+        o0 = us[0]; capped = bool(touchers) and not dmg and all("mh" in t and not t["bp"] and given[(key[0], key[1], t["ang"], side, i)] >= 0.5 * t["mh"] - 0.05 for t in touchers)
+        if capped: cnt[(state, "capped")] += 1
+        if dmg:   # the credit goes only to throws that could have dealt it: touching ones, else area / return effects
+            ids = {t["ang"] for t in touchers} or {o["ang"] for o in us if o["area"] or o.get("ret")}
+            for tid in ids: given[(key[0], key[1], tid, side, i)] += o0["hp0"] - o0["hp1"]
         if dmg and not touchers and not area_in_step:
             o = us[0]; cnt[(state, "FALSE_HIT")] += 1
             if len(ex["FALSE_HIT " + state]) < EX: ex["FALSE_HIT " + state].append("size %d match %d tick %d unit %d (%s) hp %.1f->%.1f; shots in the step: %s" % (o["size"], o["c"], o["tick"], i, o["prof"], o["hp0"], o["hp1"], "; ".join("%s dx %.0f dy %.0f r %.0f%s" % (x["weapon"], x["px"] - x["ux"], x["py"] - x["uy"], x["hitR"], " ult" if x["ult"] else "") for x in us[:3])))
-        if touchers and not dmg and not blocked:
+        if touchers and not dmg and not blocked and not capped:
             # nearest-touched rule: another touched unit of the same side may have taken it; only count when no unit of that side was damaged by that projectile step
             siblings = [x for (sd, k), vs in per_unit.items() if sd == side and k != i for x in vs if x["hp1"] < x["hp0"]]
             if siblings: cnt[(state, "sibling_exempt")] += 1   # the nearest-touched rule: a nearer unit of the same side took the shot
@@ -51,6 +55,7 @@ print("records %d, physics steps judged %d" % (len(rows), len(groups)))
 bad = 0
 for st in ("wall_up", "wall_break", "wall_down"):
     print("%-10s steps %-7d FALSE_HIT %-4d MISSED_HIT %-4d   (exempt from FALSE_HIT: %d area/return steps; from MISSED_HIT: %d blocked steps, %d nearest-touched units)" % (st, cnt[(st, "steps")], cnt[(st, "FALSE_HIT")], cnt[(st, "MISSED_HIT")], cnt[(st, "area_steps")], cnt[(st, "blocked_steps")], cnt[(st, "sibling_exempt")])); bad += cnt[(st, "FALSE_HIT")] + cnt[(st, "MISSED_HIT")]
+print("capped (the throw had already dealt half the unit's max hp): %d" % sum(v for k, v in cnt.items() if k[1] == "capped"))
 for k, v in ex.items():
     print(k); [print("    " + e) for e in v]
 sys.exit(1 if bad else 0)

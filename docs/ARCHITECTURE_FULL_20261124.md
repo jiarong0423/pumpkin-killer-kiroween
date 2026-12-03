@@ -127,7 +127,7 @@ The page and the Python engine run the same rules from the same inputs, so the r
 flowchart LR
   SEED["seed from the relay"] --> W["wind, weather, first team, dice: one pseudo-random stream"]
   W --> F["flight(angle, power, wind): fixed 1/60 s steps"]
-  F --> H["hit mask: 70x190 hit box with a binary mask"]
+  F --> H["hit mask: the drawn figure as a binary mask, no outer box (2026-12-03)"]
   H --> D["damage, status, energy"]
   D --> HASH["round hash of the state"]
   HASH --> CMP{"all seats equal?"}
@@ -135,7 +135,7 @@ flowchart LR
   CMP -- "no" --> REP["relay reports the mismatch; the room is flagged"]
 ```
 
-Evidence (re-run commands in parentheses): shared constants and golden vectors in `shared/` are read by both the JavaScript and Python tests (`node scripts/test_determinism.js`, `python3 scripts/test_determinism_golden.py`, 66 flight vectors plus 500 cross-runtime cases); hit judging was replayed over 425,861 flight steps with 0 false hits and 0 missed hits, with the stated exemption for area and returning weapons (`docs/hit_coverage_20261119.svg`); 67,456 shots in each direction showed 0 mismatches between the page and the engine (`docs/rear_rear_weather_wind_20261119.json`).
+Evidence (re-run commands in parentheses): shared constants and golden vectors in `shared/` are read by both the JavaScript and Python tests (`node scripts/test_determinism.js`, `python3 scripts/test_determinism_golden.py`, 66 flight vectors plus 500 cross-runtime cases); hit judging was replayed over 434,633 flight steps with 0 false hits and 0 missed hits, with the stated exemption for area and returning weapons (`docs/hit_coverage_20261204.svg`); 67,456 shots in each direction showed 0 mismatches between the page and the engine (`docs/rear_rear_weather_wind_20261119.json`).
 
 ## 4. MCP: how an outside agent sits at the table
 

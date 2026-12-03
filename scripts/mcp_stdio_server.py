@@ -2408,7 +2408,7 @@ class ConnectedRelay:
                 for candidate in own:
                     if candidate is target or not candidate["alive"]:
                         continue
-                    factor = engine.wave_multiplier(abs(float(candidate["x"]) - float(impact["x"])))
+                    factor = 1.0 if engine.GameState.projectile_hits(attacker, candidate, impact["x"], impact["y"], sweep=True) else engine.wave_multiplier(abs(float(candidate["x"]) - float(impact["x"])))
                     if factor:
                         splash_out = eng._apply_hit(attacker, candidate, impact["x"], impact["y"],
                                                     damage_scale=factor, no_crit=True, throw_id=throw_id)

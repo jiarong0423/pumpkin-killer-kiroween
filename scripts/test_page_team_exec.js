@@ -165,9 +165,18 @@ rule('bride wave splash: 100 / 75 / 50 percent by each unit\'s own distance to t
   near(a2.maxHp - a2.hp, pct(1)); assert.strictEqual(o2.hp, o2.maxHp, 'dx 120 > 105: untouched'); assert.strictEqual(d2.hp, 0);
   assert.strictEqual(d2.animState, 'idle', 'a dead unit does not play the hit reaction');
   assert.ok(!Array.from(P.get('floatTexts')).some(f => f.x === d2.x), 'no damage number over the dead unit');
-}, [['no splash at all (only the unit that took the hit)', [['if (u === opp || u.hp <= 0 || dxw > WAVE_HALF_WIDTH) return;', 'return;']]],
+}, [['no splash at all (only the unit that took the hit)', [['if (u === opp || u.hp <= 0) return;', 'return;']]],
     ['flat damage instead of the stepped falloff', [['const waveDamage = (dx, dmg) => SoundWave.damageAt(dx, dmg);', 'const waveDamage = (dx, dmg) => dmg;']]],
-    ['dead units are splashed', [['if (u === opp || u.hp <= 0 || dxw > WAVE_HALF_WIDTH) return;', 'if (u === opp || dxw > WAVE_HALF_WIDTH) return;']]]]);
+    ['dead units are splashed', [['if (u === opp || u.hp <= 0) return;', 'if (u === opp) return;']]]]);
+
+rule2('bride wave touching two bodies at once: both take 100 percent (owner 2026-12-03)', mk => {
+  const P = mk({});
+  const D = P.get('HERO_PROFILES').bride.dmg;
+  P.place('right', [1445, 1555, 1800]);                                       // both figures reach the shot centre at x = 1500, each 55 px away (the 75 percent cell)
+  P.launch(P.projectile({ team: 'player', hero: 'bride', x: 1500, y: GY - 80 })); P.run(5);
+  const [a, b, c] = P.units('right');
+  near(a.maxHp - a.hp, D, 'first body: full'); near(b.maxHp - b.hp, D, 'second body: full'); near(c.maxHp - c.hp, 0, 'far unit: nothing');
+}, [['only the first figure takes full damage', [['(onBody ? p.dmg : waveDamage(dxw, p.dmg))', 'waveDamage(dxw, p.dmg)']]]]);
 
 rule2('bride wave falloff in cells of 35 px (owner 2026-11-18): 100 / 75 / 50 percent to 35 / 70 / 105 px, on BOTH sides of the wave centre, one cell edge at a time', mk => {
   const P = mk({});

@@ -7,9 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hit_mask_py import HitMasks
 M = HitMasks(); A = sys.argv
 D = A[A.index("--dir") + 1] if "--dir" in A else "logs_local/hit_trace"; OUT = A[A.index("--out") + 1] if "--out" in A else "docs/hit_coverage_20261119"
-def touch(prof, dx, dy, r, side):
-    hw, hh = (57, 165) if prof == "reaper" else (70, 190)
-    return abs(dx) <= hw + r and -hh - r <= dy <= r and M.touches(prof, dx, dy, r, side == "left", True)
+def touch(prof, dx, dy, r, side):   # the figure alone, no outer box (2026-12-03)
+    return M.touches(prof, dx, dy, r, side == "left", True)
 def rows(name):
     return [json.loads(l) for l in open(os.path.join(D, name))]
 summary = {"files": {}, "rank": {}}; panels = {}
@@ -68,7 +67,7 @@ for pi, label in enumerate(("plain", "ultimate")):
 svg.append('<text x="14" y="%d" fill="#444" transform="rotate(-90 14 %d)">angle (deg)</text>' % (oy + 120, oy + 120))
 ty = oy + 2 * rowsH + 10
 res = [("natural matches (120)", "full_natural"), ("wall held down (120 matches)", "full_down"), ("wall forced down mid-match (120)", "full_mid"), ("all angles x powers, plain, wall down", "plain_down"), ("all angles x powers, ultimate, wall down", "ult_down"), ("all ultimates, wall one hit left", "ult_break")]
-svg.append('<text x="20" y="%d" font-weight="bold">Judge (box AND binary mask; damage without contact = FALSE_HIT, contact without damage = MISSED_HIT)</text>' % ty)
+svg.append('<text x="20" y="%d" font-weight="bold">Judge (binary mask, no outer box; damage without contact = FALSE_HIT, contact without damage = MISSED_HIT)</text>' % ty)
 J = json.load(open(os.path.join(D, "judge_counts.json"))) if os.path.exists(os.path.join(D, "judge_counts.json")) else {}
 for i, (t, k) in enumerate(res):
     j = J.get(k, {}); svg.append('<text x="30" y="%d">%s: steps %s, FALSE_HIT %s, MISSED_HIT %s</text>' % (ty + 22 + i * 18, t, j.get("steps", "?"), j.get("FALSE_HIT", "?"), j.get("MISSED_HIT", "?")))

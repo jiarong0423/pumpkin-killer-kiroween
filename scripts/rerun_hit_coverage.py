@@ -3,7 +3,7 @@
   1. real matches, 40 per team size, three fence modes (natural, held down, forced down mid-match)   scripts/trace_match_hits.js
   2. every angle x power, both directions, fence destroyed: plain throws and ultimates             scripts/trace_ult_down.js
   3. every ultimate with the fence one hit from breaking                                           scripts/trace_ult_down.js --wall-one-hit
-  Each trace is judged by scripts/check_match_hits.py (box AND binary mask); the counts, INCLUDING the exempted steps (red-team H1 R1-A5), go to redteam/evidence/hit_wall_down_judge_counts_<date>.json; the chart
+  Each trace is judged by scripts/check_match_hits.py (binary mask); the counts, INCLUDING the exempted steps (red-team H1 R1-A5), go to redteam/evidence/hit_wall_down_judge_counts_<date>.json; the chart
   docs/hit_coverage_<date>.svg/.json is rebuilt by scripts/make_hit_coverage_snapshot.py; the big jsonl files are then deleted. Exit 1 when any FALSE_HIT or MISSED_HIT exists.
 usage: python3 -B scripts/rerun_hit_coverage.py --date 20261119 [--log logs_local/rerun_hit_coverage.log]"""
 import json, os, re, shutil, subprocess, sys, time
@@ -27,6 +27,9 @@ for name, cmd in STEPS:
     total = re.search(r"physics steps judged (\d+)", j)   # red-team H1 R3-A2: all three state lines must parse strictly and add up to the judge's own total
     states = len(re.findall(r"^wall_\w+\s+steps", j, re.M))
     if states != 3 or strict != 3 or not total or int(total.group(1)) != c["steps"] or c["steps"] <= 0: print("ERROR judge output of %s not understood (%d state lines, %d steps)" % (name, states, c["steps"])); sys.exit(2)   # the files stay for inspection
+    cap = re.search(r"^capped \(.*?\): (\d+)", j, re.M)
+    if not cap: print("ERROR judge output of %s has no capped line" % name); sys.exit(2)
+    c["capped_steps"] = int(cap.group(1))
     counts[name] = c; bad += c["FALSE_HIT"] + c["MISSED_HIT"]; print("%-12s %s (%.0f s)" % (name, json.dumps(c), time.time() - t0), flush=True)
 five_steps = sum(counts[k]["steps"] for k in ("full_natural", "full_down", "full_mid", "plain_down", "ult_down"))
 if five_steps < 200000:

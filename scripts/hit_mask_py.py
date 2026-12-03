@@ -110,6 +110,7 @@ class HitMasks:
         if self.faces[hero] == "right": face_right = not face_right
         if face_right: dx = -dx                      # art drawn facing left; a figure facing right is the mirror image
         cx, cy = dx - self.x0, dy - self.y0; rr = (r + CORNER) ** 2
+        if cx + r < -1 or cx - r > self.w + 1 or cy + r < -1 or cy - r > self.h + 1: return False   # too far from the picture to reach any pixel (same answer, much faster)
         y_lo, y_hi = max(0, int(math.floor(cy - r - 1))), min(self.h - 1, int(math.ceil(cy + r + 1)))
         rows = self.runs_unarmed[hero] if (not armed and hero in self.runs_unarmed) else self.runs[hero]
         for y in range(y_lo, y_hi + 1):

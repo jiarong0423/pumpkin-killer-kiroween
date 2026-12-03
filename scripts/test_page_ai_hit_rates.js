@@ -7,7 +7,8 @@ const assert = require('assert');
 const { measure } = require('./calibrate_page_ai_lib');
 // 2026-11-29 output of this file (deterministic, two runs same hash): easy 0.141, normal 0.319, hard 0.486; the public README/JUDGES quote this output, not the older numbers below. Why normal moved 0.332 -> 0.319 and hard 0.462 -> 0.486 between 11-19 and 11-29 was not traced in the 2026-11-29 review; the bands were not changed after the move.
 // red-team H1 R1-B1: the bands sit around the 2026-11-19 measurement (4 matches per hero: easy 0.141, normal 0.332, hard 0.462 with MAX_POWER 115 and hard 0.27; 12 per hero: hard 0.451, normal 0.319; before MAX_POWER 115, hard 0.17 was 0.441/0.446 and jumped to 0.516 after MAX_POWER 115) so that the old values FAIL: normal multiplier 0.75 measured 0.284 on this very sample and hard with minimum angle 25 measured 0.347 (red-team H1 R2-B).
-const bands = { easy: [0.10, 0.21], normal: [0.30, 0.38], hard: [0.40, 0.50] };
+// 2026-12-04: the figure-only hit rule raised hard from 0.486 to 0.516; the owner kept the noise multiplier 0.27 ('keep 52%'), so the hard band moved from [0.40, 0.50] to [0.46, 0.56]. Output now: easy 0.155, normal 0.325, hard 0.516; README/JUDGES quote it. Easy and normal bands unchanged.
+const bands = { easy: [0.10, 0.21], normal: [0.30, 0.38], hard: [0.46, 0.56] };
 let rates = {};
 for (const level of ['easy', 'normal', 'hard']) {
   const r = measure(level, 4, 1, 71000);
