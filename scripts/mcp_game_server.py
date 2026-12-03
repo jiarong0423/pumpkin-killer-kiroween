@@ -801,8 +801,6 @@ class GameState:
                         outcome["damage"] = _round_tenth(sum(item["damage"] for item in hits))
                         outcome["collisions"] = sum(item["collisions"] for item in hits)
                 break
-            if cur_x < -200.0 or cur_x > 2120.0:
-                break
         if bouncy and not bounce_hits and fence_bounces and hit_type == "ground":
             hit_type = "central_wall"   # the shield bounced off the fence and hit nobody: the record still names the fence
         if bouncy and bounce_hits:
