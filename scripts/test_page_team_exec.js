@@ -507,7 +507,7 @@ rule2('double shot: the second shell (queued 260 ms later) is thrown by the unit
   const cAll = Array.from(Pcap.get('projectiles'));
   assert.strictEqual(cAll.length, 2);
   assert.ok(Math.abs(cAll[1].vx - c1[0].vx) < 1e-9, 'second shell at MAX_POWER stays clamped to MAX_POWER');
-}, [['the thrower argument is dropped from the queued shell', [['setTimeout(() => executeThrow(team, Math.min(MAX_POWER, power * 1.04), firedAngle, unit), 260);', 'setTimeout(() => executeThrow(team, Math.min(MAX_POWER, power * 1.04), firedAngle), 260);']]],
+}, [['the thrower argument is dropped from the queued shell', [['try { executeThrow(team, Math.min(MAX_POWER, power * 1.04), firedAngle, unit); } finally { relayDoubleFollow = false; }', 'try { executeThrow(team, Math.min(MAX_POWER, power * 1.04), firedAngle); } finally { relayDoubleFollow = false; }']]],
     ['executeThrow ignores the thrower argument', [['const u = thrower || (isPlayer ? player : ai);', 'const u = (isPlayer ? player : ai);']]]]);
 
 // ================================================================ round 3: opener alternation (routeAfterTurn) and the Comeback cap

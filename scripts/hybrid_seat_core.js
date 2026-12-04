@@ -84,7 +84,18 @@ function installHybridSeat(config) {
       if (!manualShot && !passRequested && turnCapMs && realDateNow() - heldSince > turnCapMs) passRequested = true;   // the agent went silent: its unit passes, the room goes on
       if (!manualShot && !passRequested) { turnTimer = heldTimer; return; }   // the agent's own clock (the bridge) decides how long it may take; the page's 12 s must not run while it thinks
       if (fakeNow < fireAt) return;
-      if (manualShot) { var ms = manualShot; manualShot = null; fireAt = Infinity; if (ms.ult) { if ((unitOf("left").profile || currentHero) === "knight") computerKnightWall("left"); else ultArmed.player = true; } executeThrow("player", ms.power, ms.angle); }
+      if (manualShot) {
+        var ms = manualShot; manualShot = null; fireAt = Infinity; if (ms.ult) { if ((unitOf("left").profile || currentHero) === "knight") computerKnightWall("left"); else ultArmed.player = true; }
+        // items, exactly as a person's press and release do it (index.html selectSkill / releaseAndThrow): the throw message carries them, the charge is spent here, a double's second shell follows 260 ms later
+        var ch = skillChargesOf("left"), shooterUnit = unitOf("left");
+        if (!ms.ult && ms.skill && ch[ms.skill] > 0) selectedSkill = ms.skill;
+        if (ms.heal && ch.heal > 0 && shooterUnit.hp < shooterUnit.maxHp) relayPendingHeal = { round: roundNum };
+        var usedSkill = selectedSkill;
+        executeThrow("player", ms.power, ms.angle);
+        if (usedSkill === "double" && ch.double > 0) { ch.double--; followShot(function () { relayDoubleFollow = true; try { executeThrow("player", Math.min(MAX_POWER, ms.power * 1.04), ms.angle, shooterUnit); } finally { relayDoubleFollow = false; } }); }   // followShot: the turn waits for the second shell (index.html)
+        else if (usedSkill === "heavy" && ch.heavy > 0) ch.heavy--;
+        selectedSkill = "normal"; relayPendingHeal = null;
+      }
       else if (passRequested) { passRequested = false; fireAt = Infinity; turnTimer = 0.001; }
       return;
     }
@@ -205,7 +216,7 @@ function installHybridSeat(config) {
     leave: function () { try { if (relayClient) relayClient.leave(); } catch (e) { /* closed already */ } },
     status: function () { return { joined: joined, started: started, done: done, round: roundNum, turn: turn, gameOver: gameOver || null, relayLive: relayLive(), errors: errors.length, relayErrors: relayErrors.length, fakeSeconds: Math.round(fakeNow / 100) / 10, maxIterMs: maxIterMs, timers: timers.length, projectiles: projectiles.length, floatTexts: floatTexts.length, history: historyTrajectories.length }; },
     abort: function (reason) { finish(reason || "aborted"); },
-    submit: function (angle, power, ult) { manualShot = { angle: Math.round(angle), power: power, ult: !!ult }; passRequested = false; },
+    submit: function (angle, power, ult, skill, heal) { manualShot = { angle: Math.round(angle), power: power, ult: !!ult, skill: skill === "double" || skill === "heavy" ? skill : "", heal: heal === true }; passRequested = false; },
     pass: function () { manualShot = null; passRequested = true; },
     drain: function () { return records.splice(0); },
     snapshot: function () {   // the whole match as the page sees it, in world frame, for the MCP bridge's public view (scripts/mcp_stdio_server.py PageJudgeRelay)

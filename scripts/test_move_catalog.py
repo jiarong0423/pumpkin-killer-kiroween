@@ -46,7 +46,7 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue(any(e.startswith("M2s hunchback") for e in self.errors()), self.errors())
 
     def test_m6_page_and_bridge_disagree_is_caught(self):
-        mc.read = with_edit("scripts/mcp_stdio_server.py", 'if atype not in ("throw", "ultimate"):', 'if atype not in ("throw", "ultimate") or (atype == "ultimate" and unit["hero"] in ("knight",)):')
+        mc.read = with_edit("scripts/mcp_stdio_server.py", 'if atype not in ("throw", "ultimate", "skill"):', 'if atype not in ("throw", "ultimate", "skill") or (atype == "ultimate" and unit["hero"] in ("knight",)):')
         self.assertTrue(any(e.startswith("M6 the page UI refuses") for e in self.errors()), self.errors())
 
     def test_m6_doc_without_the_refusal_is_caught(self):
@@ -55,7 +55,7 @@ class CatalogTest(unittest.TestCase):
             if name == "index.html":
                 text = text.replace('function toggleUltimate() {\n', 'function toggleUltimate() {\n      if (relayLive() && (currentHero === "knight")) { relayNote("relay.noItems"); return; }\n', 1)
             elif name == "scripts/mcp_stdio_server.py":
-                text = text.replace('if atype not in ("throw", "ultimate"):', 'if atype not in ("throw", "ultimate") or (atype == "ultimate" and unit["hero"] in ("knight",)):', 1)
+                text = text.replace('if atype not in ("throw", "ultimate", "skill"):', 'if atype not in ("throw", "ultimate", "skill") or (atype == "ultimate" and unit["hero"] in ("knight",)):', 1)
             elif name == "docs/mcp_agent_protocol.md":
                 text = "\n".join(line for line in text.splitlines() if "ultimate" not in line.lower())
             return text

@@ -63,7 +63,7 @@ const rl = readline.createInterface({ input: process.stdin });
 rl.on('line', line => {
   let m; try { m = JSON.parse(line); } catch (_) { return; }
   try {
-    if (m.cmd === 'throw' || m.cmd === 'ultimate') P.eval('__hybridSeat.submit(' + Number(m.angle) + ',' + Number(m.power) + ',' + (m.cmd === 'ultimate' ? 'true' : 'false') + ')');
+    if (m.cmd === 'throw' || m.cmd === 'ultimate') P.eval('__hybridSeat.submit(' + Number(m.angle) + ',' + Number(m.power) + ',' + (m.cmd === 'ultimate' ? 'true' : 'false') + ',' + JSON.stringify(m.skill === 'double' || m.skill === 'heavy' ? m.skill : '') + ',' + (m.heal === true ? 'true' : 'false') + ')');   // items ride with the throw, as a person's do
     else if (m.cmd === 'pass') P.eval('__hybridSeat.pass()');
     else if (m.cmd === 'lock') P.eval('__hybridSeat.lock(' + JSON.stringify(String(m.hero || '')) + ')');
     else if (m.cmd === 'leave') P.eval('__hybridSeat.leave()');

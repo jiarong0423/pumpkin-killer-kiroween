@@ -1103,7 +1103,7 @@ TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "submit_action",
-        "description": "In a live room a throw, or an ultimate when your side has three direct-hit pips, works for all eight heroes; send exactly {\"unit\": \"<active_unit>\", \"action\": {\"type\": \"throw\", \"angle\": 50, \"power\": 75}}, then call end_turn with the end_turn_args of the reply. Offline, per unit per turn: one optional move, then one attack. Attack = throw {angle 25-80, power 0-115}, "
+        "description": "In a live room a throw, an ultimate when your side has three direct-hit pips, and the items (type skill: heal first, then your throw; or double / heavy with angle and power) work for all eight heroes; a plain throw is exactly {\"unit\": \"<active_unit>\", \"action\": {\"type\": \"throw\", \"angle\": 50, \"power\": 75}}, then call end_turn with the end_turn_args of the reply. Offline, per unit per turn: one optional move, then one attack. Attack = throw {angle 25-80, power 0-115}, "
                        "ultimate {angle, power} when the side has three direct-hit pips (knight: {points:[three x/y points]}, no turn cost), "
                        "or defend {path1, path2} (knight only; two different throw_ids from "
                        "remembered_enemy_paths). Skill {skill: heal|double|heavy}: each side has one of each; heal restores "
@@ -1852,7 +1852,12 @@ class PageJudgeRelay:
     def send_action(self, arguments: Dict[str, Any]) -> None:
         action = arguments["action"]
         cmd = "ultimate" if action.get("type") == "ultimate" else "throw"
-        self._send({"cmd": cmd, "angle": action["angle"], "power": action["power"]})
+        msg = {"cmd": cmd, "angle": action["angle"], "power": action["power"]}
+        if cmd == "throw" and action.get("skill") in ("double", "heavy"):
+            msg["skill"] = action["skill"]
+        if action.get("heal") is True:
+            msg["heal"] = True
+        self._send(msg)
 
     def send_end_turn(self, arguments: Dict[str, Any], before_round: int) -> None:
         """The page ends its own turns after the landing; nothing to send."""
@@ -2731,9 +2736,21 @@ class McpServer:
         if active_unit is not None and unit_id != active_unit:
             raise ToolError("unit %s is frozen; active unit is %s" % (unit_id, active_unit))
         atype = _enum(action.get("type"), "action.type", ("throw", "move", "defend", "skill", "ultimate"))
-        if atype not in ("throw", "ultimate"):
-            raise ToolError("a room judged by the page carries plain throws and ultimates for all eight heroes. Send " + THROW_EXAMPLE)
-        _reject_unknown(action, ("type", "angle", "power"), "action")
+        if atype not in ("throw", "ultimate", "skill"):
+            raise ToolError("a room judged by the page carries throws, ultimates and the items heal, double and heavy (type skill) for all eight heroes. Send " + THROW_EXAMPLE)
+        skill = None
+        if atype == "skill":   # owner 2026-12-05: agents use items in rooms too; the page checks the charges, as it does for a person's press
+            skill = _enum(action.get("skill"), "skill", ("heal", "double", "heavy"))
+            if skill == "heal":
+                _reject_unknown(action, ("type", "skill"), "action")
+                if unit_id in sess.acted:
+                    raise ToolError("unit %s already submitted %s this turn" % (unit_id, sess.acted[unit_id]))
+                self.relay._pending_heal = (sess.engine.round_num, sess.phase, unit_id)
+                return {"ok": True, "unit": unit_id, "action": "skill", "skill": "heal",
+                        "next": "Heal armed: it is applied together with this turn's throw (+52 hp, one charge; the page ignores it when your team has no heal left or the unit is at full hp). Now call submit_action with your throw."}
+            _reject_unknown(action, ("type", "skill", "angle", "power"), "action")
+        else:
+            _reject_unknown(action, ("type", "angle", "power"), "action")
         angle = _number(action.get("angle"), "angle", ANGLE_MIN, ANGLE_MAX)
         power = _number(action.get("power"), "power", POWER_MIN, POWER_MAX)
         if unit_id in sess.acted:
@@ -2744,10 +2761,17 @@ class McpServer:
                 raise ToolError("ultimate_not_ready: %s needs three energy pips" % team)
             if sess.ultimates_used[team] >= MAX_ULTIMATES_PER_MATCH:
                 raise ToolError("no_ultimates_left: %s has used both ultimates" % team)
+        heal = getattr(self.relay, "_pending_heal", None) == (sess.engine.round_num, sess.phase, unit_id)
+        self.relay._pending_heal = None
         sess.acted[unit_id] = atype
         self.relay._acted_turn = (sess.engine.round_num, sess.phase)
-        self.relay.send_action({"unit": unit_id, "action": {"type": atype, "angle": angle, "power": power}})
-        return {"ok": True, "unit": unit_id, "action": atype, "angle": angle, "power": power}
+        self.relay.send_action({"unit": unit_id, "action": {"type": "throw" if atype == "skill" else atype, "angle": angle, "power": power, "skill": skill, "heal": heal}})
+        out = {"ok": True, "unit": unit_id, "action": atype, "angle": angle, "power": power}
+        if skill:
+            out["skill"] = skill
+        if heal:
+            out["heal"] = True
+        return out
 
     def _page_end_turn(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         sess, relay = self.session, self.relay

@@ -1313,7 +1313,12 @@ class RelayServer:
                 return
         room.action_by_turn.add(turn_key)
         # The relay forwards a small allowlist only. Receivers recompute flight paths.
-        outbound = {key: message[key] for key in ("type", "round", "phase", "unit", "kind", "angle", "power", "start", "claimed_landing", "dirX", "target", "die", "bounce") if key in message}
+        outbound = {key: message[key] for key in ("type", "round", "phase", "unit", "kind", "angle", "power", "start", "claimed_landing", "dirX", "target", "die", "bounce", "skill", "heal") if key in message}
+        # Items ride on the throw: a double or heavy shot on a plain throw, a heal (true) on a throw or thrown ultimate. Any other form is dropped, not forwarded.
+        if outbound.get("kind") != "throw" or outbound.get("skill") not in ("double", "heavy"):
+            outbound.pop("skill", None)
+        if outbound.get("kind") not in ("throw", "ultimate") or outbound.get("heal") is not True:
+            outbound.pop("heal", None)
         outbound["seat_id"] = entry["seat_id"]
         stamped = room.stamp(outbound)
         room.actions[stamped["seq"]] = {"sender": websocket, "team": entry["team"]}

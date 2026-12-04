@@ -1558,7 +1558,7 @@
     }
     function leaveRoomNow() {
       closeRelayFillers();
-      matchGen++; lateHits = 0; lateAdvance = null;
+      matchGen++; lateHits = 0; lateAdvance = null; followShots = 0;
       relayQueueMode = false; relayInbox.length = 0; relayWait = null; relayJudge = null; relayJudgesIn = []; relayMateOpen = false; relayMateFlight = false; relayIncoming = 0; relayRemoteOpen = false;   // nothing of the left room may be handled later
       if (relayClient) { try { relayClient.close(); } catch (_) {} relayClient = null; }
       relayRoomCode = ""; relayRoomConfirmed = false; relayCreateSent = false; relayIsHost = false;
@@ -2335,9 +2335,19 @@
       if (team === "ai") lastActedRight = ai;   // the unit that just acted is the one whose slow ends this round
       if (!gameOver) { rotateTeam(team === "player" ? "left" : "right"); ensureLivingActive(team === "player" ? "right" : "left"); }   // the other team's due unit may have fallen
     }
-    let lateHits = 0, lateAdvance = null, matchGen = 0;   // a hit that lands a moment after the last projectile is gone: the turn waits for it
+    let lateHits = 0, lateAdvance = null, matchGen = 0, followShots = 0;   // a hit that lands a moment after the last projectile is gone: the turn waits for it
+    function followShot(fire, always) {   // a double's second shell, 260 ms after the first. A first shell that landed inside those 260 ms used to end the turn, and the second shell's landing ended it again: two advances, the next side's shot queued into the following turn (2026-12-05 sim: the computer threw in the player's turn). The turn now waits for the second shell.
+      const gen = matchGen; followShots++;
+      setTimeout(() => {
+        try { if (gen === matchGen) fire(); } finally {
+          if (gen === matchGen) { followShots--; if (followShots === 0 && lateHits === 0 && lateAdvance !== null && projectiles.length === 0) { const t = lateAdvance; lateAdvance = null; advanceAfterAttack(t); } }
+          if (always) always();
+        }
+      }, 260);
+    }
     function advanceAfterAttack(team) {
-      if (lateHits > 0) { lateAdvance = team; return; }
+      if (lateHits > 0 || followShots > 0) { lateAdvance = team; return; }   // a hit still to land, or a double's second shell not fired yet: the turn waits for it
+      lateAdvance = null;
       if (relayLive()) { relayAfterAttack(team); return; }   // in a room the relay's order decides who is next
       broadcastCurrentRoundHash();
       rotateAfterTurn(team);
@@ -2458,6 +2468,17 @@
     }
     // Both left the field on the same side: the exact x of the first step outside says nothing (the throw touches nobody) and may differ by a few px.
     const relayLandingAgrees = (own, claimed) => Math.abs(own - claimed) <= 4 || (own < 0 && claimed < 0) || (own > CANVAS_W && claimed > CANVAS_W);
+    function relayShowOwnCharges() {   // the badges show this page's team charges (a teammate's item uses them too)
+      const c = skillChargesOf("left");
+      ["double", "heavy", "heal"].forEach(k => { const b = document.getElementById("badge-" + k); if (b) b.innerText = c[k]; });
+    }
+    function relayApplyHeal(unit, charges, ownTeam) {   // a heal in a room: the same 52 hp and one charge on every device, at the moment of the throw
+      charges.heal--;
+      if (ownTeam) relayShowOwnCharges();
+      unit.hp = Math.min(unit.maxHp, unit.hp + 52);
+      sfx.heal(); fxEmit("sprite_stardust", unit.x, unit.y - 150, { scale: 1.2 }); healRain(unit);
+      floatTexts.push({ x: unit.x, y: unit.y - 200, text: T("toast.healed"), color: "#2ecc71", alpha: 1.0 }); spawnParticles(unit.x, unit.y - 100, "#2ecc71", 25);
+    }
     function relayApplyAction(m) {   // a remote action (already in this page's frame): run the same simulation from its numbers
       if (m.seat_id === relaySeatId) return;
       const mate = relayIsTeammate(m.seat_id), side = mate ? "left" : "right", who = mate ? "player" : "ai";   // P2: a teammate plays one of MY team's units
@@ -2486,13 +2507,23 @@
       if (m.kind === "ultimate") { ultArmed[who] = true; if (!mate) aiUltimateCandidate = true; }
       setAngleOf(side, aimAngle);
       const shooter = u;
+      const remoteCharges = skillChargesOf(side);
+      const remoteSkill = m.kind === "throw" && (m.skill === "double" || m.skill === "heavy") && remoteCharges[m.skill] > 0 ? m.skill : null;   // the sender's double or heavy shot, from its own team's charges
+      if (m.heal === true && remoteCharges.heal > 0) relayApplyHeal(u, remoteCharges, mate);   // the sender healed with this throw: the same 52 hp here
       shooter.animState = "throw"; shooter.animProgress = 0; shooter.armed = true;
       shooter.onRelease = () => {
-        const n0 = projectiles.length;
+        const n0 = projectiles.length, keepSkill = selectedSkill;
         remoteApplying = true;
         relayForcedStart = m.start || null;
-        try { executeThrow(who, aimPower, aimAngle, shooter); } finally { remoteApplying = false; relayForcedStart = null; aiUltimateCandidate = false; }
+        if (remoteSkill) { remoteCharges[remoteSkill]--; if (mate) relayShowOwnCharges(); selectedSkill = remoteSkill; }
+        try { executeThrow(who, aimPower, aimAngle, shooter); } finally { remoteApplying = false; relayForcedStart = null; aiUltimateCandidate = false; selectedSkill = keepSkill; }
         for (let i = n0; i < projectiles.length; i++) projectiles[i].relayRef = m.seq;
+        if (remoteSkill === "double") followShot(() => {   // the second shot of the double, 260 ms later and 4 percent stronger, as on the sender's page
+          const n1 = projectiles.length, keep2 = selectedSkill;
+          remoteApplying = true; relayForcedStart = m.start || null; selectedSkill = "normal";
+          try { executeThrow(who, Math.min(MAX_POWER, aimPower * 1.04), aimAngle, shooter); } finally { remoteApplying = false; relayForcedStart = null; selectedSkill = keep2; }
+          for (let i = n1; i < projectiles.length; i++) projectiles[i].relayRef = m.seq;
+        });
       };
     }
     function relayOpponentLeft(m) {   // a seat that stays away past the grace period has left (MOBA / card-game rule). If it still has a living unit, its team loses (red-team R1 A2); if every unit it owns is already dead (hp <= 0), its departure cannot stall play so the match continues (red-team R2A-F1)
@@ -3083,6 +3114,8 @@
     // Game Dynamic State
     let currentHero = "skeleton";
     let selectedSkill = "normal"; // normal, double, heavy, heal
+    let relayPendingHeal = null;   // a room: the heal button arms a heal for this turn; it is applied, and sent, with the throw (a turn that times out keeps the charge)
+    let relayDoubleFollow = false;   // a room: the second shot of a double is part of the one throw already sent, so it is not sent again
     let skillCharges = { player: { double: 1, heavy: 1, heal: 1 }, ai: { double: 1, heavy: 1, heal: 1 } };
     // Wind in the scene (owner 2026-11-09): leaves, ghost-dust and fog drift with the wind (js/wind_fx.js, design docs/wind_design.md)
     const windField = (typeof WindFx !== "undefined") ? WindFx.createWindField({ width: 1920, height: 1080, windMax: 4, seed: 7, avoid: [[0, 0, 1920, 100]] }) : null;
@@ -3205,6 +3238,7 @@
       if (ultArmed.player) { ultArmed.player = false; floatTexts.push({ x: player.x, y: player.y - 250, text: T("ult.cancel"), color: "#a29bfe", alpha: 1.0 }); return; }
       if (energy.player < 3 || ultUsed.player >= 2) { floatTexts.push({ x: player.x, y: player.y - 250, text: ultUsed.player >= 2 ? T("ult.spent") : T("ult.noEnergy"), color: "#ff7675", alpha: 1.0 }); return; }
       ultArmed.player = true; floatTexts.push({ x: player.x, y: player.y - 250, text: T("ult.armed"), color: "#ffd32a", alpha: 1.0 });
+      if (relayLive() && (selectedSkill === "double" || selectedSkill === "heavy")) { selectedSkill = "normal"; document.querySelectorAll(".skill-btn").forEach(b => b.classList.remove("active")); const nb = document.getElementById("skill-normal"); if (nb) nb.classList.add("active"); floatTexts.push({ x: player.x, y: player.y - 220, text: T("relay.ultOrItem"), color: "#ffd32a", alpha: 1.0 }); }   // a room carries the ultimate or one item per throw
     }
     const WIND_TAIL = 56, WIND_HEAD = 84;   // px/s^2 per wind unit; headwind (wind against the shot) drags more than tailwind helps (owner 2026-11-16: a clear difference, every target must stay hittable). Same numbers in shared/constants.json.
     const windAccelFor = (w, dirX) => w * (w * dirX > 0 ? WIND_TAIL : WIND_HEAD);
@@ -3780,17 +3814,26 @@
     // UI Interaction & Skill Selection
     // =========================================================================
     function clearSkillSelection() {   // back to the plain throw: the state AND the highlighted button (the human and both computers share one selectedSkill)
-      selectedSkill = "normal";
+      selectedSkill = "normal"; relayPendingHeal = null;
       document.querySelectorAll(".skill-btn").forEach(b => b.classList.remove("active"));
       const normalBtn = document.getElementById("skill-normal"); if (normalBtn) normalBtn.classList.add("active");
     }
     function selectSkill(skill) {
-      if (skill !== "normal" && relayLive()) { relayNote("relay.noItems"); return; }   // rooms carry plain throws and ultimates only for now
       const side = activeSide(), unit = unitOf(side), charges = skillChargesOf(side);
+      if (skill === "heal" && relayLive()) {   // a room: the heal is armed now and applied with this turn's throw on every device (the throw message carries heal: true)
+        if (!isHumanTurn() || !matchStarted) { floatTexts.push({ x: unit.x, y: unit.y - 220, text: T("toast.healOwnTurn"), color: "#ff7675", alpha: 1.0 }); return; }
+        if (charges.heal <= 0) { floatTexts.push({ x: unit.x, y: unit.y - 220, text: T("toast.itemUsedUp"), color: "#ff7675", alpha: 1.0 }); return; }   // a used-up item answers the press
+        if (relayPendingHeal && relayPendingHeal.round === roundNum) { relayPendingHeal = null; document.getElementById("skill-heal").classList.remove("active"); return; }
+        if (unit.hp >= unit.maxHp) { floatTexts.push({ x: unit.x, y: unit.y - 220, text: T("toast.hpFull"), color: "#ff7675", alpha: 1.0 }); return; }
+        relayPendingHeal = { round: roundNum };
+        document.getElementById("skill-heal").classList.add("active");
+        floatTexts.push({ x: unit.x, y: unit.y - 200, text: T("relay.healOnThrow"), color: "#2ecc71", alpha: 1.0 });
+        return;
+      }
       if (skill === "heal") {
         if (!isHumanTurn() || !matchStarted) { floatTexts.push({ x: unit.x, y: unit.y - 220, text: T("toast.healOwnTurn"), color: "#ff7675", alpha: 1.0 }); return; }
         if (unit.hp >= unit.maxHp) { floatTexts.push({ x: unit.x, y: unit.y - 220, text: T("toast.hpFull"), color: "#ff7675", alpha: 1.0 }); return; }
-        if (charges.heal <= 0) return;
+        if (charges.heal <= 0) { floatTexts.push({ x: unit.x, y: unit.y - 220, text: T("toast.itemUsedUp"), color: "#ff7675", alpha: 1.0 }); return; }   // a used-up item answers the press
         charges.heal--;
         document.getElementById("badge-heal").innerText = charges.heal;
         unit.hp = Math.min(unit.maxHp, unit.hp + 52);
@@ -3798,8 +3841,9 @@
         floatTexts.push({ x: unit.x, y: unit.y - 200, text: T("toast.healed"), color: "#2ecc71", alpha: 1.0 }); spawnParticles(unit.x, unit.y - 100, "#2ecc71", 25);
         return;
       }
-      if (skill === "double" && charges.double <= 0) return;
-      if (skill === "heavy" && charges.heavy <= 0) return;
+      if ((skill === "double" || skill === "heavy") && charges[skill] <= 0) { floatTexts.push({ x: unit.x, y: unit.y - 220, text: T("toast.itemUsedUp"), color: "#ff7675", alpha: 1.0 }); return; }
+      if ((skill === "double" || skill === "heavy") && relayLive() && ultArmed.player) { floatTexts.push({ x: unit.x, y: unit.y - 220, text: T("relay.ultOrItem"), color: "#ffd32a", alpha: 1.0 }); return; }   // a room carries the ultimate or one item per throw
+      if ((skill === "double" || skill === "heavy") && selectedSkill === skill) skill = "normal";   // pressing the chosen item again puts it back (the press always answers)
       selectedSkill = skill;
       document.querySelectorAll(".skill-btn").forEach(b => b.classList.remove("active"));
       document.getElementById(`skill-${skill}`).classList.add("active");
@@ -3944,7 +3988,7 @@
         executeThrow(team, power);
         if (selectedSkill === "double" && charges.double > 0) {
           charges.double--; document.getElementById("badge-double").innerText = charges.double;
-          setTimeout(() => executeThrow(team, Math.min(MAX_POWER, power * 1.04), firedAngle, unit), 260); selectSkill("normal");
+          followShot(() => { relayDoubleFollow = true; try { executeThrow(team, Math.min(MAX_POWER, power * 1.04), firedAngle, unit); } finally { relayDoubleFollow = false; } }); selectSkill("normal");
         } else if (selectedSkill === "heavy" && charges.heavy > 0) {
           charges.heavy--; document.getElementById("badge-heavy").innerText = charges.heavy; selectSkill("normal");
         }
@@ -3987,10 +4031,16 @@
       const startY = u.y - (isWizard ? WIZARD_MUZZLE.up : (isShield ? 73 : 110));
       const launchY = relayForcedStart ? relayForcedStart.y : startY;   // a remote throw starts where its sender says; the launch point line above is pinned by scripts/test_sim_balance.js
       const localSide = isPlayer ? "left" : "right";
-      if (relayClient && relayRoomCode && seats[localSide] === "human" && !remoteApplying) {
+      if (relayClient && relayRoomCode && seats[localSide] === "human" && !remoteApplying && !relayDoubleFollow) {
         const claimed = relayLive() ? relayFlightLanding(startX, launchY, power, launchAngleDeg, dirX, profile.weapon === "proj_soundwave") : null;   // the cheap cross-check of protocol section 5
         const ultKind = relayLive() && ultArmed[shooter] && energy[shooter] >= 3 && ultUsed[shooter] < 2;
-        relayLanded = {}; broadcastLocalAction(Object.assign({ unit: u.id, kind: ultKind ? "ultimate" : "throw", angle: launchAngleDeg, power, start: { x: startX, y: launchY }, dirX }, claimed ? { claimed_landing: { x: Math.round(claimed.x), y: Math.round(claimed.y) } } : {}));
+        const ownCharges = skillChargesOf(localSide);
+        const roomSkill = relayLive() && !ultKind && (selectedSkill === "double" || selectedSkill === "heavy") && ownCharges[selectedSkill] > 0 ? selectedSkill : null;
+        if (ultKind && (selectedSkill === "double" || selectedSkill === "heavy")) { selectedSkill = "normal"; { const nb = document.getElementById("skill-normal"); document.querySelectorAll(".skill-btn").forEach(b => b.classList.remove("active")); if (nb) nb.classList.add("active"); } }   // a room ultimate travels without an item: the item stays unused on both devices
+        const roomHeal = relayLive() && relayPendingHeal && relayPendingHeal.round === roundNum && ownCharges.heal > 0;
+        relayPendingHeal = null; { const hb = document.getElementById("skill-heal"); if (hb) hb.classList.remove("active"); }
+        if (roomHeal) relayApplyHeal(u, ownCharges, true);
+        relayLanded = {}; broadcastLocalAction(Object.assign({ unit: u.id, kind: ultKind ? "ultimate" : "throw", angle: launchAngleDeg, power, start: { x: startX, y: launchY }, dirX }, claimed ? { claimed_landing: { x: Math.round(claimed.x), y: Math.round(claimed.y) } } : {}, roomSkill ? { skill: roomSkill } : {}, roomHeal ? { heal: true } : {}));
       }
       const isHeavyShot = selectedSkill === "heavy";
       const usingDouble = selectedSkill === "double";
@@ -4520,7 +4570,7 @@
           if (broadcast) broadcastSmartAiThrow(aim.angle, aim.power);
           executeThrow("ai", aim.power, aim.angle);
           aiUltimateCandidate = false;
-          if (selectedSkill === "double") setTimeout(() => { executeThrow("ai", Math.min(MAX_POWER, aim.power * 1.04), aim.angle, aiShooter); clearSkillSelection(); }, 260); else clearSkillSelection();   // the computer used the ONE shared selectedSkill: put it back, or the human's next normal throw is read as heavy / double (ledger: skill leak 2026-11-22)
+          if (selectedSkill === "double") followShot(() => executeThrow("ai", Math.min(MAX_POWER, aim.power * 1.04), aim.angle, aiShooter), clearSkillSelection); else clearSkillSelection();   // the computer used the ONE shared selectedSkill: put it back, or the human's next normal throw is read as heavy / double (ledger: skill leak 2026-11-22)
         };
       }, 900);
     }
@@ -4669,7 +4719,7 @@
         player.animProgress = 0;
         player.onRelease = () => {
           executeThrow("player", shot.power, shot.angle);
-          if (selectedSkill === "double") setTimeout(() => { executeThrow("player", Math.min(MAX_POWER, shot.power * 1.04), shot.angle, leftShooter); clearSkillSelection(); }, 260); else clearSkillSelection();   // same for the computer on the left seat
+          if (selectedSkill === "double") followShot(() => executeThrow("player", Math.min(MAX_POWER, shot.power * 1.04), shot.angle, leftShooter), clearSkillSelection); else clearSkillSelection();   // same for the computer on the left seat
         };
       }, 900);
     }
@@ -4795,7 +4845,7 @@
       matchSeed = (Math.random() * 4294967296) >>> 0; weatherCache.round = -1; weatherFxKey = "";
       aiCals.left = aiCals.right = 1; aiModelBy.left = aiModelBy.right = null; aiAimPending = null; aiAimPendingLeft = null; smartUnavailableStreak = 0; smartRequestSequence++; roundThrowNumbers = [];   // each match the AI starts from the rule of thumb again
       resetKnightUlt();
-      matchGen++; lateHits = 0; lateAdvance = null;
+      matchGen++; lateHits = 0; lateAdvance = null; followShots = 0;
       defendMode = false; moveMode = false; movedThisTurn = false; diceRoll = null;
       [shields.player, shields.ai].forEach(x => { x.actions = 4; x.preview = false; x.isDragging = false; });
       setActiveUnit("left", teams.left[0]); setActiveUnit("right", teams.right[0]);
