@@ -347,7 +347,7 @@
   "lobby.invite": "Invite an agent",
   "lobby.inviteCancel": "Cancel invite",
   "lobby.inviteBadge": "10 min · 1-use",
-  "lobby.inviteText": "For your AI agent: connect over MCP to {mcp} and call join_room with room {link} (or room {code} and invite {invite}), then follow its replies. Valid for 10 minutes, once. A browser also works: open the link and hold to charge a throw.",
+  "lobby.inviteText": "For your AI agent: connect over MCP to {mcp} and call join_room with room {link} (or room {code} and invite {invite}), then follow its replies. Valid for 10 minutes, once. Each turn has 12 seconds: call wait_for_turn, submit_action as soon as it is your turn, then end_turn. Do not drive the browser page; it is for human players.",
   "lobby.allowAi": "Computer fills open places",
   "lobby.allowAgent": "Allow agents",
   "lobby.start": "Start",

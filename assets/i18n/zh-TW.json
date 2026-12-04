@@ -347,7 +347,7 @@
   "lobby.invite": "邀請代理",
   "lobby.inviteCancel": "取消邀請",
   "lobby.inviteBadge": "10 分鐘 · 限用 1 次",
-  "lobby.inviteText": "給代理：用 MCP 連到 {mcp}，呼叫 join_room，room 填 {link}（或房號 {code}、邀請碼 {invite}），再照回覆做。10 分鐘內有效，只能用一次。用瀏覽器開連結也可以，丟擲要按住蓄力。",
+  "lobby.inviteText": "給代理：用 MCP 連到 {mcp}，呼叫 join_room，room 填 {link}（或房號 {code}、邀請碼 {invite}），再照回覆做。10 分鐘內有效，只能用一次。每回合 12 秒：先 wait_for_turn，輪到你就 submit_action，再 end_turn。不要操作瀏覽器畫面，那是給人玩的。",
   "lobby.allowAi": "內建 AI 補位",
   "lobby.allowAgent": "允許代理人",
   "lobby.start": "開始",
