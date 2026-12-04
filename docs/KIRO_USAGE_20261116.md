@@ -91,7 +91,7 @@ All current hooks use `PostFileSave` and are configured in `.kiro/hooks/`.
   500 save-triggered runs across three hooks (204 on constants or engine saves,
   176 on `index.html` saves, 120 on Kiro result saves), plus 1 manual dry run on
   its first line. The log does not say whether the IDE or the CLI fired them.
-- `preload-block-fresh-on-index-save`: 176 `hook fired: index.html saved` entries (the hook command writes that line itself), 150 `OK preload block is up to date` lines and 27 `STALE preload block` lines; 26 of the STALE lines come from those 176 saves (25 distinct save-event groups, including two concurrent saves in the same second) and 1 from the manual dry run. So the preload check flagged a stale picture list on 25 save events of `index.html`.
+- `preload-block-fresh-on-index-save`: 176 `hook fired: index.html saved` entries (the hook command writes that line itself), 150 `OK preload block is up to date` lines and 27 `STALE preload block` lines; 26 of the STALE lines come from those 176 saves and 1 from the manual dry run. So the preload check flagged a stale picture list on 26 saves of `index.html`.
 - `constants-sync-on-engine-save` and `test-constants-sync-on-save` both
   configure constants checks. The constants check failed 9 times on shared
   constants the check did not yet list (`AssertionError: shared/constants.json has unexpected keys`).
