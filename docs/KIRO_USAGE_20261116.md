@@ -1,14 +1,17 @@
 # How Kiro was used in Pumpkin Killer
 
 This is an evidence record for judges. It names repository files and separates
-recorded use from configuration that has no recorded run.
+recorded use from configuration that has no recorded run. Commit hashes and the
+2026-10-31 first-commit date cited in this document refer to the private
+development repository, not the privacy-cleaned public release repository
+(whose first commit is dated 2026-11-25).
 
 ## Update (2026-11-26 — pre-freeze addendum)
 
 The inventory below was first measured on 2026-11-16 (`333` commits, `103` test files). Between 2026-11-17 and 2026-11-26 the repository grew to **528+ non-merge commits** and **206 `test_*` scripts** (`108 JS + 1 MJS + 97 Python` plus `sim_team_headless.py`; 219 on 2026-11-29, current results in `JUDGES.md`), adding 1v1/2v2/3v3 team battles, Streamable HTTP `/mcp` (`scripts/pk_mcp_http.py`), the Play with Friends lobby (`js/lobby_model.js`, `R1–R14`, `F1–F12`), `PageJudgeRelay` (`scripts/page_judge_seat.js` + Node.js VM running `index.html`), and 3-round adversarial red-team testing (`scripts/redteam_probes/`):
 
 - **MCP tools (11 total):** 7 game tools (`get_public_state`, `get_roster`, `get_history`, `submit_action`, `end_turn`, `set_notes`, `get_notes`) and 4 room tools (`join_room` with `invite=` / `claim=`, `lock_hero`, `leave_room`, `wait_for_turn`), exposed over both stdio and Streamable HTTP `/mcp`. With Node.js inside `deploy/Dockerfile.coolify`, invited room agents judge turns on the real `index.html` page (`PageJudgeRelay`; the only path since 2026-11-27, `PK_MCP_PAGE_JUDGE=on`). Record of 2026-11-26, when the setting was still `auto` (current test numbers are in `JUDGES.md`): verified locally across 2 consecutive mixed 3v3 matches (`0 out_of_sync`, `14/14` unit tests OK) alongside `193 PASS / 13 SKIP` batch + `13/13` socket suites; the live hosted V4 end-to-end verification was still to follow at that date.
-- **Role & external-model disclosure:** Kiro (CLI, ACP, IDE, Crew, 32 Specs, 11 Steering docs, 7 `PostFileSave` hooks, 8 custom agents, and the `pumpkin-killer-seat` Power) built the core Python engine, determinism/golden vectors, initial WebSocket relay, MCP stdio server, and foundational tests. Subsequent lobby/UI integration, red-team fixes, and verification were completed by the main-line AI coding assistants under the owner's direction using spec-first and failing-test-first discipline (lowering Kiro's raw commit share as integration work accumulated). In `LLM-REVIEW-1` (`4ca44af9`), two external adversarial AI reviewers generated 45 relay test cases (0 breaks) and surfaced 9 findings verified and fixed with tests (`docs/llm/llm_findings_verdict_20261126.md`).
+- **Role & external-model disclosure:** Kiro (CLI, ACP, IDE, 32 Specs, 11 Steering docs, 7 `PostFileSave` hooks, 8 custom agents, and the `pumpkin-killer-seat` Power) built the core Python engine, determinism/golden vectors, initial WebSocket relay, MCP stdio server, and foundational tests (Kiro Crew was used once for a read-only audit of this document and wrote no game code). Subsequent lobby/UI integration, red-team fixes, and verification were completed by the main-line AI coding assistants under the owner's direction using spec-first and failing-test-first discipline (lowering Kiro's raw commit share as integration work accumulated). In `LLM-REVIEW-1` (`4ca44af9`), two external adversarial AI reviewers generated 45 relay test cases (0 breaks) and surfaced 9 findings verified and fixed with tests (`docs/llm/llm_findings_verdict_20261126.md`).
 
 ## Kiro interfaces
 
@@ -88,10 +91,10 @@ All current hooks use `PostFileSave` and are configured in `.kiro/hooks/`.
   500 save-triggered runs across three hooks (204 on constants or engine saves,
   176 on `index.html` saves, 120 on Kiro result saves), plus 1 manual dry run on
   its first line. The log does not say whether the IDE or the CLI fired them.
-- `preload-block-fresh-on-index-save`: 176 `hook fired: index.html saved` entries (the hook command writes that line itself), 150 `OK preload block is up to date` lines and 27 `STALE preload block` lines; 26 of the STALE lines come from those 176 saves and 1 from the manual dry run. So the preload check flagged a stale picture list on 26 saves of `index.html`.
+- `preload-block-fresh-on-index-save`: 176 `hook fired: index.html saved` entries (the hook command writes that line itself), 150 `OK preload block is up to date` lines and 27 `STALE preload block` lines; 26 of the STALE lines come from those 176 saves (25 distinct save-event groups, including two concurrent saves in the same second) and 1 from the manual dry run. So the preload check flagged a stale picture list on 25 save events of `index.html`.
 - `constants-sync-on-engine-save` and `test-constants-sync-on-save` both
-  configure constants checks. The constants check failed 9 times when new shared
-  constants had not been carried through (`AssertionError: shared/constants.json has unexpected keys`).
+  configure constants checks. The constants check failed 9 times on shared
+  constants the check did not yet list (`AssertionError: shared/constants.json has unexpected keys`).
 - `ledger-on-kiro-result-save` logs ledger check-mode output, but the log does
   not prove which program triggered its recorded entries.
 - `orientation-frozen-on-picture-save` is configured to compare hero pictures
@@ -187,4 +190,4 @@ Most of the engine, the relay, the MCP server and the tests were built from task
 - The first commit is dated 2026-10-31, after the start of the submission period (2026-10-30). The repository contains no code written before that date.
 - The game page is plain HTML, canvas and JavaScript; the engine and relay are Python. No game framework is used.
 - Third-party material, sounds and fonts are listed with their licences in `CREDITS.md`; the pictures are generated with Qwen-Image-Edit on Colab and described in `docs/ASSET_PROVENANCE.md` (some licence confirmations are still open there).
-- Code and documents were written by Kiro (CLI, ACP, Crew) from task briefs and by a second AI coding assistant outside Kiro, working under the owner's direction (integration, verification, fixes). The owner decided the rules and every public text.
+- Code and documents were written by Kiro (CLI, ACP) from task briefs and by a second AI coding assistant outside Kiro, working under the owner's direction (integration, verification, fixes); Kiro Crew ran one read-only audit of this document and wrote no game code. The owner decided the rules and every public text.

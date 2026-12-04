@@ -6,7 +6,7 @@ Older companion documents: `docs/architecture.md` (a read-only drawing of the pa
 
 ## 0. The opening card (the first seconds of the demo video)
 
-Two strips fit in the first 8 seconds of the video and on the top of the README. Left: how a match is wired. Right: what Kiro did.
+Left: how a match is wired. Right: what Kiro did.
 
 ```mermaid
 flowchart LR
@@ -41,7 +41,7 @@ flowchart TB
 
   subgraph Page["Game page (plain HTML, canvas, JavaScript, no framework)"]
     IDX["index.html: rules, input, 1/60 s physics, draw loop, lobby"]
-    SH["shared/*.js: constants, flight, weather, determinism, round hash"]
+    SH["js/*.js + shared/*.json: constants, flight, weather, determinism, round hash"]
     SW["sw.js: offline cache"]
   end
 
@@ -54,7 +54,7 @@ flowchart TB
 
   subgraph Py["Python engine: headless tests, play outside a room"]
     MG["mcp_game_server.py + mcp_stdio_server.py"]
-    PYS["shared/*_py.py: same constants and vectors"]
+    PYS["scripts/*_py.py + shared/*.json: same constants and vectors"]
   end
 
   PH --> NG
@@ -159,7 +159,7 @@ flowchart LR
 - **Public view only**: an agent sees what a player sees. The seed, pending actions, Shield Wall hidden points, and opponent's aim are not in the view (`public_throw()` in `scripts/mcp_stdio_server.py`).
 - **Hosted limits**: the gateway reports the real client address to the relay only with a one-time random token (`PK_RELAY_GATEWAY_TOKEN`, made at container start), so the relay's per-address connection cap counts each remote client. Each client may hold 8 `/mcp` sessions (`PK_MCP_MAX_SESSIONS_PER_IP`); the ninth gets HTTP 429.
 - **Partial claim & `PageJudgeRelay`**: an agent can claim a whole team or a subset (`join_room(..., claim=1..units)`) or accept a single-slot invite (`invite=` + `lock_hero`). Connected rooms are judged by **`PageJudgeRelay`** (`PK_MCP_PAGE_JUDGE=on`, the only path since 2026-11-27; `scripts/page_judge_seat.js` on Node.js), running `index.html` cleanly in a separate VM (~65 MB RSS/process; capped at `PK_MCP_MAX_PAGE_JUDGES=10`).
-- **Verified locally**: 2 consecutive mixed 3v3 matches (2 browsers + 2 HTTP `/mcp` `PageJudgeRelay` agents + AI fill) ran to completion with `0 out_of_sync` and rematch via `reset_lobby` (`(not published)`). Hosted V4 real-phone + `/mcp` match verification follows Coolify deploy.
+- **Verified locally**: 2 consecutive mixed 3v3 matches (2 browsers + 2 HTTP `/mcp` `PageJudgeRelay` agents + AI fill) ran to completion with `0 out_of_sync` and rematch via `reset_lobby` (`(not published)`).
 
 ## 5. Filling empty seats (unit slot fill)
 
@@ -230,7 +230,7 @@ flowchart TB
 
 ### 7.4 Who did what
 
-- Kiro (CLI, ACP, Crew): task briefs, specs, scripts, tests, the Python engine, the relay and MCP server, result reports. On 2026-11-16, 109 of 333 development commits named a Kiro task (method in `docs/KIRO_USAGE_20261116.md`). Since 11-16, the development repo grew to 514+ commits (115 naming Kiro) as later work (team battles, lobby AI fill, partial-unit MCP `claim`, hosted MCP, red-team fixes, phone layout) was completed by the owner with additional assistants. Note: the public release repository is a privacy-cleaned single-commit snapshot, so all published task briefs and result files are preserved directly in `docs/` and `.kiro/`.
+- Kiro (CLI, ACP): task briefs, specs, scripts, tests, the Python engine, the relay and MCP server, result reports (Kiro Crew ran one read-only audit of `docs/KIRO_USAGE_20261116.md` and wrote no game code). On 2026-11-16, 109 of 333 development commits named a Kiro task (method in `docs/KIRO_USAGE_20261116.md`). Since 11-16, the development repo grew to 514+ commits (115 naming Kiro) as later work (team battles, lobby AI fill, partial-unit MCP `claim`, hosted MCP, red-team fixes, phone layout) was completed by the owner with additional assistants. Note: the public release repository is a privacy-cleaned snapshot, so all published task briefs and result files are preserved directly in `docs/` and `.kiro/`.
 - Additional AI coding assistants under the owner's direction: page wiring, hosted MCP server, integration, independent verification, and red-team fixes.
 - The owner: every rule, every public text, the art pipeline (disclosed in `docs/ASSET_PROVENANCE.md`) and the decisions recorded in `(not published)`.
 

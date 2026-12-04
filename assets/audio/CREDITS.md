@@ -1,4 +1,4 @@
-# Audio credits (58 files from CC0 sources, 22 Gemini-generated files, 4 files from Pixabay under the Pixabay Content License, which is not CC0; see the 2026-11-24 check at the end)
+# Audio credits (56 shipped files from CC0 sources, 22 Gemini-generated files, 4 files from Pixabay under the Pixabay Content License, which is not CC0, and 2 Google Flow Music tracks; see the 2026-11-27 count and 2026-11-24 check at the end)
 
 | file in the game | work | author | page | license seen on the page | sha256 |
 |---|---|---|---|---|---|
