@@ -26,7 +26,7 @@
 
 ## System Architecture
 
-Every device and the Python engine run the exact same deterministic rules from the same match seed. The relay never simulates a match — it only manages rooms, seats, and ordered action forwarding, while per-round state hashes (`round_hash`) verify that every client stays in lockstep.
+Every device runs the page's own deterministic rules (`index.html`); in a room all devices start from the same match seed, and agent seats are judged by that same page in Node.js (`PageJudgeRelay`). The separate Python engine judges no room — it serves headless tests and MCP play outside a room. Its plain-throw flight is compared with the page, but the Skeleton, Bat-cat, Necromancer, Silver Cross Sister and Hunchback ultimates, the Shield Wall and the offline wind differ from the browser. The relay never simulates a match — it only manages rooms, seats, and ordered action forwarding, while per-round state hashes (`round_hash`) verify that every client stays in lockstep.
 
 ```mermaid
 flowchart TB
@@ -43,7 +43,7 @@ flowchart TB
     AI["Optional AI Gateway\nscripts/pk_ai_gateway.py (:8766)\nCapped text opponent"]
   end
 
-  subgraph Engine["Shared Deterministic Core (JS + Node VM + Python)"]
+  subgraph Engine["Rules: page (browser + Node judge), plus a separate Python engine"]
     JS["Browser Engine + Node PageJudgeRelay\nindex.html + js/ + scripts/page_judge_seat.js"]
     PY["Python Rule Engine (Offline & Public View)\nscripts/mcp_game_server.py + scripts/*_py.py"]
     SH["Single Source of Truth\nshared/*.json (constants, heroes, golden vectors)"]
@@ -142,7 +142,7 @@ Additional AI coding assistants handled later page wiring, team-battle integrati
 | What | Result | Evidence / Command |
 |---|---|---|
 | **Hit judging** (center fence broken, full power range) | 434,633 flight steps, 0 false hits, 0 missed hits (13.4% are area or returning weapons, exempt from the false-hit check) | `docs/hit_coverage_20261204.svg` |
-| **JS page vs Python engine flight parity** (wind & weather) | 67,456 left-to-right shots (8 heroes, angle 5–85°, power 10–100, 16 wind/weather conditions, which are 9 distinct flights because rain, snow and fog do not change a flight): the page's hit and landing point equal the Python engine's (within 1 px); the same shots fired right-to-left equal the page's own mirror; 0 mismatches. Landing points are not compared for the two bouncing weapons (knight, hunchback), and for the bride's multi-target wave only "someone was hit" is compared | `python3 -B scripts/rear_rear_weather_wind.py` (re-run on the public commit 2026-11-29: `redteam/evidence/rerun_20261129/`), `docs/rear_rear_weather_wind_20261119.json` |
+| **JS page vs Python engine flight parity** (wind & weather) | 67,456 left-to-right shots (8 heroes, angle 5–85°, power 10–100, 16 wind/weather conditions, which are 9 distinct flights because rain, snow and fog do not change a flight): the page's hit and landing point equal the Python engine's (within 1 px); the same shots fired right-to-left equal the page's own mirror; 0 mismatches. Landing points are not compared for the two bouncing weapons (knight, hunchback), and for the bride's multi-target wave only "someone was hit" is compared. Plain throws only; ultimates are not compared (five thrown ultimates differ in the Python engine). | `python3 -B scripts/rear_rear_weather_wind.py` (re-run on the public commit 2026-11-29: `redteam/evidence/rerun_20261129/`), `docs/rear_rear_weather_wind_20261119.json` |
 | **Team engine simulation** | 6,667 matches at each of 1, 2, and 3 units per side, 20 rule checks, 0 failures | `redteam/evidence/sim_team_full_run2_20261122_summary.txt` |
 | **Built-in AI hit rates** (hits per throw) | Easy `0.155`, Normal `0.325`, Hard `0.516` (fixed seeds, 4 one-unit matches per hero per level; the same numbers on every run) | `node scripts/test_page_ai_hit_rates.js` |
 | **Full test suite** | `zsh scripts/run_full_suite.sh` gives `206 PASS, 0 FAIL` (plus the 14 skipped local-socket tests passing individually) | `zsh scripts/run_full_suite.sh` (re-run 2026-11-30 on the post-`b81b834` code: `redteam/evidence/rerun_20261130_p2/`; earlier runs: `rerun_20261130/` on `0a84535`, `rerun_20261129/` on `e4204ed` with 205 PASS) |

@@ -52,7 +52,7 @@ flowchart TB
     AI["pk_ai_gateway.py on 127.0.0.1:8766: optional text AI"]
   end
 
-  subgraph Py["Python engine mirrors the page rules"]
+  subgraph Py["Python engine: headless tests, play outside a room"]
     MG["mcp_game_server.py + mcp_stdio_server.py"]
     PYS["shared/*_py.py: same constants and vectors"]
   end
@@ -121,7 +121,7 @@ sequenceDiagram
 
 ## 3. Why the relay is thin: determinism and fairness
 
-The page and the Python engine run the same rules from the same inputs, so the relay does not simulate anything and cannot cheat.
+Every page runs the same rules from the same inputs, so the relay does not simulate anything and cannot cheat. The Python engine judges no room; some ultimates, the Shield Wall and the offline wind differ there from the page.
 
 ```mermaid
 flowchart LR
