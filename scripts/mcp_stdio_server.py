@@ -1849,9 +1849,16 @@ class PageJudgeRelay:
         sess.sync = {"status": "out_of_sync" if st.get("outOfSync") else "ok", "round": round_number}
 
     # ---- what the McpServer asks of a relay
-    def send_action(self, arguments: Dict[str, Any]) -> None:
+    def send_action(self, arguments: Dict[str, Any], payload: Optional[Dict[str, Any]] = None) -> None:
         action = arguments["action"]
-        cmd = "ultimate" if action.get("type") == "ultimate" else "throw"
+        atype = action.get("type")
+        if atype == "move":
+            self._send({"cmd": "move", "direction": action.get("direction", "forward")})
+            return
+        if atype == "defend":
+            self._send({"cmd": "defend", "x": action.get("x"), "y": action.get("y")})
+            return
+        cmd = "ultimate" if atype == "ultimate" else "throw"
         msg = {"cmd": cmd, "angle": action["angle"], "power": action["power"]}
         if cmd == "throw" and action.get("skill") in ("double", "heavy"):
             msg["skill"] = action["skill"]
@@ -2000,12 +2007,38 @@ class ConnectedRelay:
         bonus = float(self.session.weather()["windBonus"])
         return wind + (math.copysign(bonus, wind) if wind else 0.0)
 
-    def send_action(self, arguments: Dict[str, Any]) -> None:
+    def send_action(self, arguments: Dict[str, Any], payload: Optional[Dict[str, Any]] = None) -> None:
         unit_id = arguments["unit"]
         action = arguments["action"]
-        if action.get("type") != "throw":
-            return
+        atype = action.get("type")
         unit = self.session.engine.units[unit_id]
+        if atype == "move":
+            die = payload.get("die") if isinstance(payload, dict) and isinstance(payload.get("die"), int) else 1
+            direction = action.get("direction", "forward")
+            dir_x = unit["facing"] if direction == "forward" else -unit["facing"]
+            outbound = {"type": "action", "round": self.session.engine.round_num,
+                        "phase": self.seat, "unit": self.wire_unit(unit_id), "kind": "move",
+                        "die": die, "dirX": dir_x}
+            self.outgoing.put(outbound)
+            return
+        if atype == "defend":
+            sx = float(payload["shield_x"]) if isinstance(payload, dict) and "shield_x" in payload else float(unit["x"])
+            sy = float(payload["shield_y"]) if isinstance(payload, dict) and "shield_y" in payload else float(unit["y"] - 260)
+            outbound = {"type": "action", "round": self.session.engine.round_num,
+                        "phase": self.seat, "unit": self.wire_unit(unit_id), "kind": "defend",
+                        "target": {"x": round(sx), "y": round(sy)}}
+            self.outgoing.put(outbound)
+            return
+        if atype == "skill" and action.get("skill") == "heal":
+            self._pending_heal = (self.session.engine.round_num, unit_id)
+            return
+        if atype not in ("throw", "skill", "ultimate"):
+            return
+        if atype == "ultimate" and unit.get("hero") == "knight":
+            pts = action.get("points")
+            if isinstance(pts, list) and len(pts) == 3:
+                self.outgoing.put({"type": "knight_wall", "points": pts})
+            return
         start = {"x": float(unit["x"] + unit["launch"]["fwd"] * unit["facing"]),
                  "y": float(unit["y"] - unit["launch"]["up"])}
         flight = simulate_flight({"startX": start["x"], "startY": start["y"],
@@ -2015,11 +2048,17 @@ class ConnectedRelay:
                                   "wall": self.session.engine.central_wall_hp > 0})
         if self.session.engine.central_wall_hp > 0 and self.wall_contact_index(flight["points"]) is not None:
             self.hit_wall()   # both 1v1 and team rooms: the fence is part of the round hash, and only the devices' own simulations see it
+        kind = "ultimate" if atype == "ultimate" else "throw"
         outbound = {"type": "action", "round": self.session.engine.round_num,
-                    "phase": self.seat, "unit": self.wire_unit(unit_id), "kind": "throw",
+                    "phase": self.seat, "unit": self.wire_unit(unit_id), "kind": kind,
                     "angle": action["angle"], "power": action["power"], "start": start,
                     "dirX": unit["facing"],
                     "claimed_landing": {"x": flight["landingX"], "y": flight["landingY"]}}
+        if atype == "skill" and action.get("skill") in ("double", "heavy"):
+            outbound["skill"] = action["skill"]
+        if getattr(self, "_pending_heal", None) == (self.session.engine.round_num, unit_id):
+            outbound["heal"] = True
+            self._pending_heal = None
         self.unacked.append({"unit": unit_id})
         self.last_sent_action = dict(outbound)
         self.last_sent_engine_unit = unit_id
@@ -2736,8 +2775,36 @@ class McpServer:
         if active_unit is not None and unit_id != active_unit:
             raise ToolError("unit %s is frozen; active unit is %s" % (unit_id, active_unit))
         atype = _enum(action.get("type"), "action.type", ("throw", "move", "defend", "skill", "ultimate"))
-        if atype not in ("throw", "ultimate", "skill"):
-            raise ToolError("a room judged by the page carries throws, ultimates and the items heal, double and heavy (type skill) for all eight heroes. Send " + THROW_EXAMPLE)
+        if atype == "move":
+            _reject_unknown(action, ("type", "direction"), "action")
+            direction = _enum(action.get("direction"), "direction", ("forward", "backward"))
+            if unit.get("statuses", {}).get("slow", 0):
+                raise ToolError("unit %s is slowed and cannot move this turn" % unit_id)
+            if unit_id in sess.moved:
+                raise ToolError("unit %s already moved this turn" % unit_id)
+            if unit_id in sess.acted:
+                raise ToolError("unit %s already %s this turn; moving must come before the attack" % (unit_id, sess.acted[unit_id]))
+            sess.moved.add(unit_id)
+            self.relay.send_action({"unit": unit_id, "action": {"type": "move", "direction": direction}})
+            return {"ok": True, "unit": unit_id, "action": "move", "direction": direction,
+                    "next": "Move submitted: the page rolls the die and moves your unit. Now call submit_action with your attack or defend."}
+        if atype == "defend":
+            _reject_unknown(action, ("type", "path1", "path2", "x", "y"), "action")
+            if unit["hero"] != "knight":
+                raise ToolError("only the Pumpkin Guard (knight) can defend")
+            if unit_id in sess.acted:
+                raise ToolError("unit %s already submitted %s this turn" % (unit_id, sess.acted[unit_id]))
+            sx, sy = None, None
+            if "x" in action or "y" in action:
+                sx = _number(action.get("x"), "x", 0, 1920)
+                sy = _number(action.get("y"), "y", 80, GROUND_Y - 60)
+            elif "path1" in action:
+                path1 = _integer(action.get("path1"), "path1", 1, 10 ** 9)
+                sx, sy = sess._shield_anchor(unit["team"], path1)
+            sess.acted[unit_id] = "defend"
+            self.relay._acted_turn = (sess.engine.round_num, sess.phase)
+            self.relay.send_action({"unit": unit_id, "action": {"type": "defend", "x": sx, "y": sy}})
+            return {"ok": True, "unit": unit_id, "action": "defend", "shield_x": sx, "shield_y": sy}
         skill = None
         if atype == "skill":   # owner 2026-12-05: agents use items in rooms too; the page checks the charges, as it does for a person's press
             skill = _enum(action.get("skill"), "skill", ("heal", "double", "heavy"))
@@ -3102,7 +3169,7 @@ class McpServer:
             payload = self.session.call(name, arguments, self.seat)
             if self.relay is not None and not payload.get("duplicate"):
                 if name == "submit_action":
-                    self.relay.send_action(arguments)
+                    self.relay.send_action(arguments, payload)
                     self._hint_end_turn(payload, arguments)
                 elif name == "end_turn":
                     self.relay.send_end_turn(arguments, round_before)

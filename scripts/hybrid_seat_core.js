@@ -23,7 +23,7 @@ function installHybridSeat(config) {
   var counters = { throwsOwn: 0, throwsFoe: 0, directOwn: 0, directFoe: 0, near: 0, pity: 0, comeback: 0 }, hitThrows = {};
   var armedKey = null, fireAt = Infinity, realStart = realDateNow(), simSteps = 0, gameOverSeen = null;
   var cap = 0, maxIterMs = 0, msgLog = [];
-  var heldTimer = 12, manual = !!config.manual, manualShot = null, passRequested = false, launched = [], records = [];   // manual: an MCP agent decides the shots (scripts/page_judge_seat.js); the page keeps judging, hashing and ending turns itself
+  var heldTimer = 12, manual = !!config.manual, manualShot = null, manualMove = 0, manualDefend = null, passRequested = false, launched = [], records = [];   // manual: an MCP agent decides the shots (scripts/page_judge_seat.js); the page keeps judging, hashing and ending turns itself
   // lobby (LIVE-3V3-4): the seat of an INVITED agent. It joins a lobby room with its ticket through the page's own lobby code, holds one place, locks a hero when told to, plays that one unit
   // in every match of the room and goes back to the lobby with everybody else. config.lobby = { code, invite, name }. The fake clock then follows the real one all the time (see loop).
   var lobby = config.lobby || null, matchNo = 0, briefing = null, pickAgain = null, kicked = null, joinError = null, lockSeq = 0, heldSince = 0, budget = 0, lastReal = realStart;
@@ -62,7 +62,7 @@ function installHybridSeat(config) {
   hook("resolveRound", function (orig) { return function () { var r = orig.apply(this, arguments); try { turnLog.push([roundNum, "resolve", false, turn, Math.round(turnTimer * 10) / 10, unitOf("left").stun ? 1 : 0, Math.round(fakeNow)]); } catch (e) { /* diagnostics only */ } return r; }; });
 
   if (lobby) hook("lobbyEnterMatch", function (orig) { return function () {   // every match of the room starts here (the relay's `start`): nothing of the match before may leak into it
-    matchNo++; started = true; records.length = 0; launched.length = 0; armedKey = null; fireAt = Infinity; manualShot = null; passRequested = false; gameOverSeen = null; outOfSync.length = 0; hashDumps = {}; throwLog.length = 0; turnLog.length = 0; pickAgain = null;
+    matchNo++; started = true; records.length = 0; launched.length = 0; armedKey = null; fireAt = Infinity; manualShot = null; manualMove = 0; manualDefend = null; passRequested = false; gameOverSeen = null; outOfSync.length = 0; hashDumps = {}; throwLog.length = 0; turnLog.length = 0; pickAgain = null;
     return orig.apply(this, arguments); }; });
   if (lobby) hook("buildStartScreen", function () { return function () {}; });   // lobbyBack -> showStartScreen -> buildStartScreen touches DOM cloneNode not present in the headless vm
 
@@ -76,14 +76,36 @@ function installHybridSeat(config) {
 
   // The computer plays the local team: one plain throw per turn, 1.9 s after the turn opened (the page's own charge animation takes 0.9 s).
   function autoplay() {
-    if (gameOver || !relayLive() || turn !== "player") { if (turn !== "player") { armedKey = null; if (lobby && !projectiles.length && (gameOver || turn === "ai" || turn === "over" || !relayMyUnitActive())) { manualShot = null; passRequested = false; } } return; }   // lobby: a shot sent for another unit or after turn end is dropped, while a brief transition/diceRoll for this unit keeps it
+    if (gameOver || !relayLive() || turn !== "player") { if (turn !== "player") { armedKey = null; if (lobby && !projectiles.length && !diceRoll && (gameOver || turn === "ai" || turn === "over" || !relayMyUnitActive())) { manualShot = null; manualMove = 0; manualDefend = null; passRequested = false; } } return; }   // lobby: a shot sent for another unit or after turn end is dropped, while a brief transition/diceRoll for this unit keeps it
     if (projectiles.length || diceRoll) return;
     var key = roundNum + ":" + unitOf("left").id;
-    if (manual) {   // the agent's shot (or a pass) goes out 0.4 s after the turn opened; until then the page just waits
+    if (manual) {   // the agent's shot (or move / defend / pass) goes out 0.4 s after the turn opened; until then the page just waits
       if (armedKey !== key) { armedKey = key; fireAt = fakeNow + 400; heldTimer = turnTimer; heldSince = realDateNow(); return; }
-      if (!manualShot && !passRequested && turnCapMs && realDateNow() - heldSince > turnCapMs) passRequested = true;   // the agent went silent: its unit passes, the room goes on
-      if (!manualShot && !passRequested) { turnTimer = heldTimer; return; }   // the agent's own clock (the bridge) decides how long it may take; the page's 12 s must not run while it thinks
+      if (!manualMove && !manualDefend && !manualShot && !passRequested && turnCapMs && realDateNow() - heldSince > turnCapMs) passRequested = true;   // the agent went silent: its unit passes, the room goes on
+      if (!manualMove && !manualDefend && !manualShot && !passRequested) { turnTimer = heldTimer; return; }   // the agent's own clock (the bridge) decides how long it may take; the page's 12 s must not run while it thinks
       if (fakeNow < fireAt) return;
+      if (manualMove) {
+        var md = manualMove; manualMove = 0;
+        if (!movedThisTurn && !(unitOf("left").slow > 0)) {
+          turn = "busy";
+          startDiceRoll("player", md);
+          fireAt = fakeNow + 100;
+          return;
+        }
+      }
+      if (manualDefend) {
+        var def = manualDefend; manualDefend = null; fireAt = Infinity;
+        if (canControlShield()) {
+          var sp = shields.player;
+          sp.wasActive = sp.active;
+          var lx = def.wx !== null && Number.isFinite(def.wx) ? shieldClampX(localPerspective.x(def.wx)) : shieldClampX(player.x);
+          var ly = def.wy !== null && Number.isFinite(def.wy) ? Math.max(80, Math.min(GROUND_Y - 60, def.wy)) : shieldArcY(lx);
+          if (!sp.active) sp.preview = true;
+          sp.x = lx; sp.baseY = ly; sp.y = ly; sp.active = true;
+          lockShield();
+        }
+        return;
+      }
       if (manualShot) {
         var ms = manualShot; manualShot = null; fireAt = Infinity; if (ms.ult) { if ((unitOf("left").profile || currentHero) === "knight") computerKnightWall("left"); else ultArmed.player = true; }
         // items, exactly as a person's press and release do it (index.html selectSkill / releaseAndThrow): the throw message carries them, the charge is spent here, a double's second shell follows 260 ms later
@@ -217,7 +239,9 @@ function installHybridSeat(config) {
     status: function () { return { joined: joined, started: started, done: done, round: roundNum, turn: turn, gameOver: gameOver || null, relayLive: relayLive(), errors: errors.length, relayErrors: relayErrors.length, fakeSeconds: Math.round(fakeNow / 100) / 10, maxIterMs: maxIterMs, timers: timers.length, projectiles: projectiles.length, floatTexts: floatTexts.length, history: historyTrajectories.length }; },
     abort: function (reason) { finish(reason || "aborted"); },
     submit: function (angle, power, ult, skill, heal) { manualShot = { angle: Math.round(angle), power: power, ult: !!ult, skill: skill === "double" || skill === "heavy" ? skill : "", heal: heal === true }; passRequested = false; },
-    pass: function () { manualShot = null; passRequested = true; },
+    move: function (dir) { manualMove = dir < 0 ? -1 : 1; passRequested = false; },
+    defend: function (wx, wy) { manualDefend = { wx: wx, wy: wy }; passRequested = false; },
+    pass: function () { manualShot = null; manualMove = 0; manualDefend = null; passRequested = true; },
     drain: function () { return records.splice(0); },
     snapshot: function () {   // the whole match as the page sees it, in world frame, for the MCP bridge's public view (scripts/mcp_stdio_server.py PageJudgeRelay)
       var st = relayClient ? relayClient.state() : null;

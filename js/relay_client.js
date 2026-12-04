@@ -117,7 +117,7 @@
     ['x', 'startX', 'targetX', 'resultX', 'claimedX', 'knockback'].forEach(function (key) {
       if (typeof copy[key] === 'number') copy[key] = perspective.x(copy[key]);
     });
-    ['start', 'claimed_landing', 'position', 'result'].forEach(function (key) {
+    ['start', 'claimed_landing', 'position', 'result', 'target'].forEach(function (key) {
       if (copy[key] && typeof copy[key] === 'object') copy[key] = mapPoint(copy[key], perspective);
     });
     if (typeof copy.unit === 'string') copy.unit = toWorld ? perspective.worldUnitId(copy.unit) : perspective.unitId(copy.unit);

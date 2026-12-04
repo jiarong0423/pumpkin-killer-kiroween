@@ -288,7 +288,7 @@ check('a computer seat in a room aims in its own page frame and sends world valu
   assert.ok(body.length > 1000, 'maybeTriggerFillerTurn not found');
   assert.ok(!/const dirX = filler\.team === "red"/.test(body), 'the direction must come from the unit\'s side on this page, not the team colour');
   assert.ok(/const dirX = side === "left" \? 1 : -1;/.test(body) && /const oppSide = side === "left" \? "right" : "left";/.test(body), 'page-frame direction and enemy side');
-  assert.ok(/kind: "throw", angle, power, start: \{ x: round1\(localPerspective\.x\(start\.x\)\)/.test(body), 'the start is sent in world x');
+  assert.ok(/kind: (?:fUlt \? "ultimate" : )?"throw", angle, power, start: \{ x: round1\(localPerspective\.x\(start\.x\)\)/.test(body), 'the start is sent in world x');
   assert.ok(/dirX: localPerspective\.worldDirX\(dirX\), claimed_landing: \{ x: Math\.round\(localPerspective\.x\(land\.x\)\)/.test(body), 'direction and claimed landing are sent in world values');
   assert.ok(/kind: "move", die, dirX: localPerspective\.worldDirX\(moveDir \* dirX\)/.test(body), 'a move is sent with a world direction');
 });

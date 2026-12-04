@@ -1830,9 +1830,22 @@
           const start = { x: round1(posX + dirX * fwd), y: round1(u.y - up) };
           const plan = fillerPlanThrow(start, tgt ? tgt.x : (dirX > 0 ? 1500 : 420), dirX, isWave, oppSide);
           const angle = plan.angle, power = plan.power;
+          const fWho = side === "left" ? "player" : "ai";
+          const fCharges = skillChargesOf(side);
+          const fLevel = levelFor(side) === "smart" ? "normal" : levelFor(side);
+          const fSkillChance = fLevel === "hard" ? 0.35 : 0.2;
+          const fInRange = tgt && Math.abs(posX - tgt.x) >= 250 && Math.abs(posX - tgt.x) <= 1500;
+          const fUlt = energy[fWho] >= 3 && ultUsed[fWho] < 2 && u.profile !== "knight" && (fLevel === "hard" || Math.random() < 0.7);
+          let fSkill = null;
+          if (!fUlt && fLevel !== "easy" && fInRange) {
+            if (fCharges.heavy > 0 && Math.random() < fSkillChance) fSkill = "heavy";
+            else if (fCharges.double > 0 && Math.random() < fSkillChance) fSkill = "double";
+          }
+          const fHeal = fLevel !== "easy" && u.hp < u.maxHp * 0.45 && fCharges.heal > 0;
+          const fSupply = !!supply[fWho] && (supply[fWho] !== "heal" || u.hp < u.maxHp - 30);
           try {
             const land = relayFlightLanding(start.x, start.y, power, angle, dirX, prof.weapon === "proj_soundwave");   // the real landing: a made-up one (the target) raised "out of sync" on every computer throw
-            filler.client.sendAction({ round: cur.round, phase: filler.team, unit: worldUnit, kind: "throw", angle, power, start: { x: round1(localPerspective.x(start.x)), y: start.y }, dirX: localPerspective.worldDirX(dirX), claimed_landing: { x: Math.round(localPerspective.x(land.x)), y: Math.round(land.y) } });
+            filler.client.sendAction(Object.assign({ round: cur.round, phase: filler.team, unit: worldUnit, kind: fUlt ? "ultimate" : "throw", angle, power, start: { x: round1(localPerspective.x(start.x)), y: start.y }, dirX: localPerspective.worldDirX(dirX), claimed_landing: { x: Math.round(localPerspective.x(land.x)), y: Math.round(land.y) } }, fSkill ? { skill: fSkill } : {}, fHeal ? { heal: true } : {}, fSupply ? { supply: true } : {}));
             filler.client.endTurn(cur.round, filler.team);
           } catch (_) {}
         };
@@ -2479,12 +2492,36 @@
       sfx.heal(); fxEmit("sprite_stardust", unit.x, unit.y - 150, { scale: 1.2 }); healRain(unit);
       floatTexts.push({ x: unit.x, y: unit.y - 200, text: T("toast.healed"), color: "#2ecc71", alpha: 1.0 }); spawnParticles(unit.x, unit.y - 100, "#2ecc71", 25);
     }
+    function relayApplySupply(unit, side, ownTeam) {   // an airdrop supply in a room: applied on every device at the moment of the throw
+      const team = teamOf(side), it = supply[team] && SUPPLY_ITEMS[supply[team]];
+      if (!it) return;
+      it.use(unit, side);
+      if (it === SUPPLY_ITEMS.heal) healRain(unit);
+      if (ownTeam) relayShowOwnCharges();
+      floatTexts.push({ x: unit.x, y: unit.y - 200, text: T("toast.pickup", { icon: it.icon, label: T(it.labelKey) }), color: "#ffd32a", alpha: 1.0 });
+      supply[team] = null; snd("heal");
+    }
     function relayApplyAction(m) {   // a remote action (already in this page's frame): run the same simulation from its numbers
       if (m.seat_id === relaySeatId) return;
       const mate = relayIsTeammate(m.seat_id), side = mate ? "left" : "right", who = mate ? "player" : "ai";   // P2: a teammate plays one of MY team's units
       const u = unitsOf(side).find(x => x.id === m.unit) || unitOf(side);
       if (m.kind === "move" && Number.isInteger(m.die) && !diceRoll) {
         startDiceRoll(who, mate ? m.dirX : -m.dirX); diceRoll.final = m.die; diceRoll.remote = true; diceRoll.then = () => { turn = "busy"; };
+        return;
+      }
+      if (m.kind === "defend") {
+        const sp = shields[who];
+        const fresh = !sp.active;
+        if (fresh) { sp.durationRounds = 2; sp.charges = 2; sp.actions = 4; }
+        sp.preview = false; sp.active = true;
+        sp.actions = Math.max(0, sp.actions - 1);
+        const tx = m.target && Number.isFinite(m.target.x) ? Math.max(0, Math.min(CANVAS_W, m.target.x)) : u.x;
+        const ty = m.target && Number.isFinite(m.target.y) ? Math.max(80, Math.min(GROUND_Y - 60, m.target.y)) : (u.y - 260);
+        sp.x = tx; sp.baseY = ty; sp.y = ty;
+        if (mate) { const b = document.getElementById("badge-shield"); if (b) b.innerText = sp.actions; }
+        snd("shield_place");
+        fxEmit("sprite_arcane_seal", sp.x, sp.y, { scale: 1.05, color: "#e0ffff", colorEnd: "#00cec9" });
+        floatTexts.push({ x: sp.x, y: sp.y - 60, text: T(mate ? "toast.shieldLocked" : "toast.aiShield", { moves: sp.actions }), color: "#81ecec", alpha: 1.0 });
         return;
       }
       if (m.kind !== "throw" && m.kind !== "ultimate") { relayNote("relay.noItems"); return; }
@@ -2510,6 +2547,7 @@
       const remoteCharges = skillChargesOf(side);
       const remoteSkill = m.kind === "throw" && (m.skill === "double" || m.skill === "heavy") && remoteCharges[m.skill] > 0 ? m.skill : null;   // the sender's double or heavy shot, from its own team's charges
       if (m.heal === true && remoteCharges.heal > 0) relayApplyHeal(u, remoteCharges, mate);   // the sender healed with this throw: the same 52 hp here
+      if (m.supply === true && supply[who]) relayApplySupply(u, side, mate);   // the sender used its airdrop supply with this throw
       shooter.animState = "throw"; shooter.animProgress = 0; shooter.armed = true;
       shooter.onRelease = () => {
         const n0 = projectiles.length, keepSkill = selectedSkill;
@@ -3115,6 +3153,7 @@
     let currentHero = "skeleton";
     let selectedSkill = "normal"; // normal, double, heavy, heal
     let relayPendingHeal = null;   // a room: the heal button arms a heal for this turn; it is applied, and sent, with the throw (a turn that times out keeps the charge)
+    let relayPendingSupply = null; // a room: tapping the supply slot arms it for this turn; applied and sent with the throw
     let relayDoubleFollow = false;   // a room: the second shot of a double is part of the one throw already sent, so it is not sent again
     let skillCharges = { player: { double: 1, heavy: 1, heal: 1 }, ai: { double: 1, heavy: 1, heal: 1 } };
     // Wind in the scene (owner 2026-11-09): leaves, ghost-dust and fog drift with the wind (js/wind_fx.js, design docs/wind_design.md)
@@ -3814,7 +3853,8 @@
     // UI Interaction & Skill Selection
     // =========================================================================
     function clearSkillSelection() {   // back to the plain throw: the state AND the highlighted button (the human and both computers share one selectedSkill)
-      selectedSkill = "normal"; relayPendingHeal = null;
+      selectedSkill = "normal"; relayPendingHeal = null; relayPendingSupply = null;
+      const ss = document.getElementById("supply-slot"); if (ss) ss.classList.remove("active");
       document.querySelectorAll(".skill-btn").forEach(b => b.classList.remove("active"));
       const normalBtn = document.getElementById("skill-normal"); if (normalBtn) normalBtn.classList.add("active");
     }
@@ -3854,7 +3894,7 @@
 
     function toggleShieldDefend() {
       if (gameOver || turn !== "player") return;
-      if (relayLive()) { relayNote("relay.noItems"); return; }
+      if (relayLive() && !relayMyUnitActive()) return;
       if (!canControlShield()) {
         floatTexts.push({ x: player.x, y: player.y - 200, text: T("toast.guardOnly"), color: "#ffd32a", alpha: 1.0 });
         return;
@@ -3891,6 +3931,11 @@
       document.getElementById("badge-shield").innerText = sp.actions;
       floatTexts.push({ x: sp.x, y: sp.y - 60, text: sp.snapped ? T("toast.shieldSnapped", { moves: sp.actions, charges: sp.charges }) : T("toast.shieldLocked", { moves: sp.actions }), color: "#4deeea", alpha: 1.0 });
       turn = "busy";
+      if (relayLive()) {
+        broadcastLocalAction({ unit: player.id, kind: "defend", target: { x: Math.round(sp.x), y: Math.round(sp.y) } });
+        relayAfterTurn("player");
+        return;
+      }
       rotateAfterTurn("player");
       if (TEAM_N > 1) routeAfterTurn("player", 900); else setTimeout(triggerAITurn, 900);
     }
@@ -4040,7 +4085,10 @@
         const roomHeal = relayLive() && relayPendingHeal && relayPendingHeal.round === roundNum && ownCharges.heal > 0;
         relayPendingHeal = null; { const hb = document.getElementById("skill-heal"); if (hb) hb.classList.remove("active"); }
         if (roomHeal) relayApplyHeal(u, ownCharges, true);
-        relayLanded = {}; broadcastLocalAction(Object.assign({ unit: u.id, kind: ultKind ? "ultimate" : "throw", angle: launchAngleDeg, power, start: { x: startX, y: launchY }, dirX }, claimed ? { claimed_landing: { x: Math.round(claimed.x), y: Math.round(claimed.y) } } : {}, roomSkill ? { skill: roomSkill } : {}, roomHeal ? { heal: true } : {}));
+        const roomSupply = relayLive() && relayPendingSupply && relayPendingSupply.round === roundNum && !!supply.player;
+        relayPendingSupply = null; { const sb = document.getElementById("supply-slot"); if (sb) sb.classList.remove("active"); }
+        if (roomSupply) relayApplySupply(u, "left", true);
+        relayLanded = {}; broadcastLocalAction(Object.assign({ unit: u.id, kind: ultKind ? "ultimate" : "throw", angle: launchAngleDeg, power, start: { x: startX, y: launchY }, dirX }, claimed ? { claimed_landing: { x: Math.round(claimed.x), y: Math.round(claimed.y) } } : {}, roomSkill ? { skill: roomSkill } : {}, roomHeal ? { heal: true } : {}, roomSupply ? { supply: true } : {}));
       }
       const isHeavyShot = selectedSkill === "heavy";
       const usingDouble = selectedSkill === "double";
@@ -4551,11 +4599,16 @@
       if (!relayState || typeof relayState.round !== "number" || typeof relayState.phase !== "string") return;
       try { relayClient.sendAction(Object.assign({ round: relayState.round, phase: relayState.phase }, action)); } catch (_) {}
     }
-    function broadcastSmartAiThrow(angle, power) {
+    function broadcastSmartAiThrow(angle, power, opts) {
       if (!relayClient || !relayRoomCode) return;
       const relayState = relayClient.state();
       if (!relayState || typeof relayState.round !== "number" || typeof relayState.phase !== "string") return;
-      try { relayClient.sendAction({ round: relayState.round, phase: relayState.phase, unit: TEAM_N > 1 ? ai.id : "right", kind: "throw", angle, power, dirX: -1 }); } catch (_) {}
+      const o = opts || {};
+      const kind = o.ultimate ? "ultimate" : "throw";
+      const payload = { round: relayState.round, phase: relayState.phase, unit: TEAM_N > 1 ? ai.id : "right", kind, angle, power, dirX: -1 };
+      if (kind === "throw" && (o.skill === "double" || o.skill === "heavy")) payload.skill = o.skill;
+      if (o.heal === true) payload.heal = true;
+      try { relayClient.sendAction(payload); } catch (_) {}
     }
     function queueAiThrow(aim, broadcast, useUltimate) {
       aiUltimateCandidate = !!useUltimate;
@@ -4567,7 +4620,7 @@
         ai.animState = "throw";
         ai.animProgress = 0;
         ai.onRelease = () => {
-          if (broadcast) broadcastSmartAiThrow(aim.angle, aim.power);
+          if (broadcast) broadcastSmartAiThrow(aim.angle, aim.power, { ultimate: !!useUltimate, skill: selectedSkill });
           executeThrow("ai", aim.power, aim.angle);
           aiUltimateCandidate = false;
           if (selectedSkill === "double") followShot(() => executeThrow("ai", Math.min(MAX_POWER, aim.power * 1.04), aim.angle, aiShooter), clearSkillSelection); else clearSkillSelection();   // the computer used the ONE shared selectedSkill: put it back, or the human's next normal throw is read as heavy / double (ledger: skill leak 2026-11-22)
@@ -4932,23 +4985,52 @@
     const supply = stateByTeamField("item");
     function scheduleAirdrop() {
       if (carrier || drops.length || roundNum % 2 !== 0) return;
-      dropSide = -dropSide; dropCount++;                       // dropSide starts at -1, so the first crate goes to the human side (Kiro task 31, D4)
+      const dice = (typeof Determinism !== "undefined" && Determinism.supplyDrop) ? Determinism.supplyDrop(matchSeed >>> 0, roundNum) : null;
+      const dist = dice ? Math.round(210 + dice.offset * 0.575) : 140 + (((dropCount + 1) * 53) % 140);   // 141..279 px from the unit: reachable in one turn (best single move is about 286 px)
+      dropCount++;
+      const itemKey = dice ? SUPPLY_KEYS[dice.item % SUPPLY_KEYS.length] : SUPPLY_KEYS[dropCount % SUPPLY_KEYS.length];
+      if (relayLive()) {
+        // In a room, choose the target side and crate X in WORLD coordinates so both devices see the exact same crate at the exact same world X.
+        const leftWorld = localPerspective.worldSide("left");
+        const redTaken = leftWorld === "left" ? cratesTaken.player : cratesTaken.ai;
+        const whiteTaken = leftWorld === "left" ? cratesTaken.ai : cratesTaken.player;
+        let worldSide = (dropCount % 2 === 1) ? "left" : "right";
+        if (TEAM_N > 1 && redTaken !== whiteTaken) worldSide = redTaken < whiteTaken ? "left" : "right";
+        const localSide = localPerspective.side(worldSide);
+        const u = localSide === "left" ? player : ai;
+        const worldU = localPerspective.x(u.targetX), worldDir = worldSide === "left" ? 1 : -1;
+        const [wLo, wHi] = worldSide === "left" ? MOVE_ZONE.player : MOVE_ZONE.ai;
+        let wx = Math.max(wLo, Math.min(wHi, worldU + worldDir * dist));
+        if (Math.abs(wx - worldU) < 141) wx = Math.max(wLo, Math.min(wHi, worldU - worldDir * dist));
+        wx = Math.max(300, Math.min(CANVAS_W - 300, wx));
+        const localX = Math.round(localPerspective.x(wx));
+        drops.push({ x: localX, y: 170, vy: 0, landed: false, item: itemKey, born: roundNum });
+        carrier = { x: -160, y: 170, targetX: localX, released: true, item: itemKey, t: 0 };
+        return;
+      }
+      dropSide = -dropSide;                       // dropSide starts at -1, so the first crate goes to the human side (Kiro task 31, D4)
       if (TEAM_N > 1 && cratesTaken.player !== cratesTaken.ai) dropSide = cratesTaken.player < cratesTaken.ai ? 1 : -1;   // pity rule for team matches: the side that picked up fewer crates gets the next one (equal: the sides alternate as before)
       const u = dropSide > 0 ? player : ai, dir = dropSide > 0 ? 1 : -1;
-      // Dice like the move die: the shared seeded roll (Determinism.supplyDrop, same in JS and Python, golden vectors in shared/) picks the item and the distance,
-      // so every device of a room sees the same crate; the sides still alternate so it stays fair. Without the shared module the old fixed cycle is the fallback.
-      const dice = (typeof Determinism !== "undefined" && Determinism.supplyDrop) ? Determinism.supplyDrop(matchSeed >>> 0, roundNum) : null;
-      const dist = dice ? Math.round(210 + dice.offset * 0.575) : 140 + ((dropCount * 53) % 140);   // 141..279 px from the unit: reachable in one turn (best single move is about 286 px)
       let x = u.targetX + dir * dist;
       const [lo, hi] = MOVE_ZONE[dropSide > 0 ? "player" : "ai"];
       x = Math.max(lo, Math.min(hi, x));
       if (Math.abs(x - u.targetX) < 141) x = Math.max(lo, Math.min(hi, u.targetX - dir * dist));   // the unit stands at the front limit: the crate goes behind it, to be walked to
-      carrier = { x: -160, y: 170, targetX: Math.max(300, Math.min(CANVAS_W - 300, x)), released: false, item: dice ? SUPPLY_KEYS[dice.item % SUPPLY_KEYS.length] : SUPPLY_KEYS[dropCount % SUPPLY_KEYS.length], t: 0 };
+      carrier = { x: -160, y: 170, targetX: Math.max(300, Math.min(CANVAS_W - 300, x)), released: false, item: itemKey, t: 0 };
     }
     function useSupply() {
-      if (relayLive()) return;
       const side = activeSide(), team = teamOf(side), unit = unitOf(side), it = supply[team] && SUPPLY_ITEMS[supply[team]];
       if (!it || !isHumanTurn() || isCharging || sling) return;   // owner 2026-11-18: the supply comes BEFORE the attack; once the attack has started (aim held) or been thrown (turn busy) it is locked
+      if (relayLive()) {
+        if (relayPendingSupply && relayPendingSupply.round === roundNum) {
+          relayPendingSupply = null;
+          const sb = document.getElementById("supply-slot"); if (sb) sb.classList.remove("active");
+          return;
+        }
+        relayPendingSupply = { round: roundNum };
+        const sb = document.getElementById("supply-slot"); if (sb) sb.classList.add("active");
+        floatTexts.push({ x: unit.x, y: unit.y - 200, text: T("toast.pickup", { icon: it.icon, label: T(it.labelKey) }), color: "#ffd32a", alpha: 1.0 });
+        return;
+      }
       it.use(unit, side); if (it === SUPPLY_ITEMS.heal) healRain(unit);
       floatTexts.push({ x: unit.x, y: unit.y - 200, text: T("toast.pickup", { icon: it.icon, label: T(it.labelKey) }), color: "#ffd32a", alpha: 1.0 });
       supply[team] = null; snd("heal");
@@ -4970,10 +5052,11 @@
         } else {
           d.chute = Math.max(0, (d.chute || 0) - dt * 1.2);   // the parachute collapses and fades after landing
           [["player", player], ["ai", ai]].forEach(([who, u]) => {
-            if (d.taken || Math.abs(u.x - d.x) > 70) return;
+            const checkX = relayLive() ? u.targetX : u.x;
+            if (d.taken || Math.abs(checkX - d.x) > 70) return;
             d.taken = true; cratesTaken[who]++;
             supply[who] = d.item; snd("item_pickup");
-            if (d.item === "heal" && who === "ai" && ai.hp > ai.maxHp - 30) { d.taken = false; return; }
+            if (!relayLive() && d.item === "heal" && who === "ai" && ai.hp > ai.maxHp - 30) { d.taken = false; return; }
             floatTexts.push({ x: u.x, y: u.y - 200, text: T(who === "player" ? "toast.pickup" : "toast.aiPickup", who === "player" ? { icon: SUPPLY_ITEMS[d.item].icon, label: T(SUPPLY_ITEMS[d.item].labelKey) } : undefined), color: who === "player" ? "#4deeea" : "#ff9f43", alpha: 1.0 });
           });
         }
